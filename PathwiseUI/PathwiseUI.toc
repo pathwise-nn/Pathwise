@@ -22,6 +22,7 @@ Skins\Windows.lua
 Units\Units.lua
 Units\Elements.lua
 Units\Frames.lua
+Units\Procs.lua
 Bars\Bars.lua
 Bars\Style.lua
 Bottom\XPBar.lua
