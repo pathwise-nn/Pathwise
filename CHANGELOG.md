@@ -6,6 +6,8 @@ that version's section.
 
 ## Unreleased
 
+## 0.3.21 (2026-11-29)
+
 ### Pathwise: Forever's new quests on the Horde 40-60 routes
 - Twelve quests that Forever added now sit on the Horde routes, each where
   the route already passes, all optional. Taken from a player's Pathwise
