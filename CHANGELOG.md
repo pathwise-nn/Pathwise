@@ -6,6 +6,8 @@ that version's section.
 
 ## Unreleased
 
+## 0.3.23 (2026-11-29)
+
 ### Pathwise UI: buffs and debuffs in a fight
 - Your buffs (and procs that come as buffs) showed until a fight began, then
   all went. In a fight the game limits how addons read auras; the rows now
