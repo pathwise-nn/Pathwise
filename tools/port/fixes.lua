@@ -97,6 +97,88 @@ local FIXES = {
 				{ "turnin", 1181, at = { 1434, 27.23, 76.87 }, who = "Baron Revilgaz", optional = true },
 				{ "note", "Baron Revilgaz's next Goblin Sponsorship wants blueprints from the Venture Co.: leave it." } },
 			after = { "turnin", 617 } },
+		-- Anything of Value (97328, Forever's): the supplies that start it lie
+		-- in the Ruins of Zul'Kunda, where the route already goes for the
+		-- Bloodscalp heads, and Wharfmaster Lozgil takes the haul in Booty
+		-- Bay (the data). A player's Insights log (issue 114) did it in 34
+		-- minutes at level 41.
+		{ why = "Anything of Value, picked up at Zul'Kunda",
+			add = { { "accept", 97328, at = { 1434, 31.5, 12.86 }, who = "Thoroughly Scavenged Supplies", optional = true } },
+			before = { "complete", 584 } },
+		{ why = "Anything of Value: the stolen shipments in the ruins",
+			add = { { "complete", 97328, optional = true } },
+			after = { "complete", 584 } },
+		{ why = "Anything of Value, to Lozgil",
+			add = { { "turnin", 97328, at = { 1434, 26.35, 73.56 }, who = "Wharfmaster Lozgil", optional = true } },
+			after = { "turnin", 1181 } },
+	},
+	-- Forever's quests in Tanaris (the data: givers, drops, levels), from a
+	-- player's Insights log (issue 114). Gritty Business (97534): Quinn in
+	-- Gadgetzan, the Gnomish Garbage that holds the Desert Debris lies along
+	-- the route's loop north of the Noxious Lair. Dunemaul Dues (97530):
+	-- Bilgewhizzle at Steamwheedle Port (taken on the Feralas route's port
+	-- visit), the bangle from the Dunemaul ogres the route kills for 5863,
+	-- handed in beside Torta at the end of Tooga's escort.
+	["forever/horde/40-50/02-feralas"] = {
+		{ why = "Dunemaul Dues, for the Tanaris route's Dunemaul stop",
+			add = { { "accept", 97530, at = { 1446, 67.06, 23.89 }, who = "Security Chief Bilgewhizzle", optional = true } },
+			after = { "accept", 8366 } },
+	},
+	["forever/horde/40-50/04-tanaris"] = {
+		{ why = "Gritty Business, from Quinn",
+			add = { { "accept", 97534, at = { 1446, 51.12, 27.88 }, who = "Quinn", optional = true } },
+			after = { "accept", 992 } },
+		{ why = "Gritty Business: the Gnomish Garbage on the way to Caliph Scorpidsting",
+			add = { { "complete", 97534, optional = true } },
+			after = { "complete", 2781 } },
+		{ why = "Gritty Business, to Quinn",
+			add = { { "turnin", 97534, at = { 1446, 51.12, 27.88 }, who = "Quinn", optional = true } },
+			after = { "turnin", 2781 } },
+		{ why = "Dunemaul Dues: the bangle drops from the ogres",
+			add = { { "complete", 97530, optional = true } },
+			after = { "complete", 5863 } },
+		{ why = "Dunemaul Dues, to Bilgewhizzle beside Torta",
+			add = { { "turnin", 97530, at = { 1446, 67.06, 23.89 }, who = "Security Chief Bilgewhizzle", optional = true } },
+			after = { "turnin", 1560 } },
+	},
+	-- Witch Doctor Ti'ik (98203, Forever's): Qujo in Revantusk; Ti'ik keeps
+	-- to a cave in the west (the data: 24-27, 63-67), a short ride south of
+	-- Gilveradin's camp on the way to the Vilebranch soothsayers. 5,700 XP
+	-- in a player's Insights log (issue 114).
+	["forever/horde/40-50/05-the-hinterlands"] = {
+		{ why = "Witch Doctor Ti'ik, from Qujo",
+			add = { { "accept", 98203, at = { 1425, 77.95, 77.83 }, who = "Qujo", optional = true } },
+			after = { "accept", 7839 } },
+		{ why = "Witch Doctor Ti'ik's cave, south of Gilveradin's camp",
+			add = { { "complete", 98203, optional = true } },
+			after = { "accept", 81 } },
+		{ why = "Witch Doctor Ti'ik, to Qujo",
+			add = { { "turnin", 98203, at = { 1425, 77.95, 77.83 }, who = "Qujo", optional = true } },
+			before = { "turnin", 7815 } },
+	},
+	-- Forever's Valormok quests (the data: givers, drops, levels), from a
+	-- player's Insights log (issue 114): Kurll's Mosshoof hides (6 minutes,
+	-- 737 XP a minute) and wild honey (9 minutes) are next to the
+	-- hippogryphs the route hunts; Izvi's treasure fragments come from the
+	-- Makrinni and the loose sand by the Ruins of Eldarath.
+	["forever/horde/40-50/06-azshara"] = {
+		{ why = "Kurll and Izvi in Valormok",
+			add = { { "accept", 91488, at = { 1447, 21.82, 52.1 }, who = "Kurll", optional = true },
+				{ "accept", 91568, at = { 1447, 22.53, 51.84 }, who = "Izvi Gildfizz", optional = true } },
+			after = { "accept", 3517 } },
+		{ why = "Home on the Range and Gettin' Buzzed, by the hippogryphs",
+			add = { { "complete", 91488, optional = true },
+				{ "turnin", 91488, at = { 1447, 21.82, 52.1 }, who = "Kurll", optional = true },
+				{ "accept", 91608, at = { 1447, 21.82, 52.1 }, who = "Kurll", optional = true },
+				{ "complete", 91608, optional = true },
+				{ "turnin", 91608, at = { 1447, 21.82, 52.1 }, who = "Kurll", optional = true } },
+			after = { "complete", 3381 } },
+		{ why = "Long Walks on the Beach, at the Ruins of Eldarath",
+			add = { { "complete", 91568, optional = true } },
+			after = { "complete", 5534 } },
+		{ why = "Long Walks on the Beach, to Izvi",
+			add = { { "turnin", 91568, at = { 1447, 22.53, 51.84 }, who = "Izvi Gildfizz", optional = true } },
+			before = { "turnin", 3517 } },
 	},
 	-- Darsok gives Letter to Jin'Zil once Serena Bloodfeather (876) is in;
 	-- the Stonetalon route goes to Jin'Zil's cave for his own quest.
@@ -145,6 +227,37 @@ local FIXES = {
 	-- run across the Undercity; at the route's 55-60 it gives next to no XP.
 	["forever/horde/50-60/04-azshara"] = {
 		{ why = "a level 16 timed run gives next to no XP at 57", optional = { "*", 97891 } },
+		-- On Forever, Betrayed (3505) leads on to Seals of the Sin'dorei
+		-- (91497), An Explosive Gambit (91500) and Revenge Exacted (91531),
+		-- not the old parts (the data's chain and prerequisites; the old
+		-- parts are optional above). A player's Insights log (issue 114) took
+		-- exactly this way. Remote Contact (91735) is Jes'rimon's word for
+		-- Jediga; Blue Gold (91569) is Izvi's wand from the camp's arcanists.
+		{ why = "Remote Contact, from Jes'rimon",
+			add = { { "accept", 91735, at = { 1454, 55.52, 34.08 }, who = "Jes'rimon", optional = true } },
+			after = { "turnin", 4300 } },
+		{ why = "Remote Contact, to Jediga; Blue Gold, from Izvi",
+			add = { { "turnin", 91735, at = { 1447, 22.56, 51.42 }, who = "Jediga", optional = true },
+				{ "accept", 91569, at = { 1447, 22.53, 51.84 }, who = "Izvi Gildfizz", optional = true } },
+			after = { "accept", 3505 } },
+		{ why = "the Sin'dorei seals, then Rimtori",
+			add = { { "accept", 91497, at = { 1447, 59.53, 31.24 }, who = "Sin'dorei Tome of Summoning", optional = true },
+				{ "complete", 91497, optional = true },
+				{ "turnin", 91497, at = { 1447, 59.53, 31.24 }, who = "Sin'dorei Tome of Summoning", optional = true },
+				{ "accept", 91500, at = { 1447, 59.53, 31.24 }, who = "Sin'dorei Tome of Summoning", optional = true },
+				{ "complete", 91500, optional = true },
+				{ "complete", 91569, optional = true } },
+			after = { "turnin", 3505 } },
+		{ step = "Magus Rimtori's camp", why = "the Forever chain, in our words",
+			note = "Rimtori's camp is at the east end of the base camp. Hand Betrayed in at the tome, then take the three seals from Lieutenant Suncrest, Magister Hawkhelm and Ranger Lydrea around the camp, break them and kill the Magus. The Blood Elf Arcanists carry Izvi's wand." },
+		{ why = "An Explosive Gambit and Blue Gold, back in Valormok",
+			add = { { "turnin", 91500, at = { 1447, 22.26, 51.48 }, who = "Ag'tor Bloodfist", optional = true },
+				{ "accept", 91531, at = { 1447, 22.26, 51.48 }, who = "Ag'tor Bloodfist", optional = true },
+				{ "turnin", 91569, at = { 1447, 22.53, 51.84 }, who = "Izvi Gildfizz", optional = true } },
+			before = { "turnin", 3506 } },
+		{ why = "Revenge Exacted, to Belgrom",
+			add = { { "turnin", 91531, at = { 1454, 75.23, 34.24 }, who = "Belgrom Rockmaul", optional = true } },
+			before = { "turnin", 3507 } },
 	},
 	-- Old Habits (98223) is offered only while Nek'rosh's Gambit (465) is in
 	-- the log (players' reports, via Polestar): take it before handing 465 in.
