@@ -22,7 +22,7 @@ ns.Defaults("units", { procs = true })
 
 local function call(fn, ...) if type(fn) ~= "function" then return nil end local ok, a, b, c = pcall(fn, ...) if ok then return a, b, c end end
 
-local P = { active = {}, order = {}, seen = {} }
+local P = { active = {}, order = {}, seen = {}, secret = 0 }
 U.Procs = P
 local MAX, SIZE = 4, 30
 
@@ -105,7 +105,10 @@ function P.Set(id, kind, on)
 		for _, a in pairs(P.active) do a[kind] = false end
 	else
 		id = readable(id)
-		if type(id) ~= "number" then return end -- a secret spell can't be kept apart from the others
+		if type(id) ~= "number" then -- a secret spell can't be kept apart from the others
+			if on then P.secret = P.secret + 1 end
+			return
+		end
 		local a = P.active[id]
 		if on then
 			if not a then
@@ -153,7 +156,8 @@ function P.Report()
 		end
 	end
 	local art = call(GetCVarBool, "displaySpellActivationOverlays")
-	ns.Print(("procs: %d now; seen this session: %s."):format(#P.order, #names > 0 and table.concat(names, ", ") or "none"))
+	local fight = (InCombatLockdown and InCombatLockdown()) and "in a fight" or "out of a fight"
+	ns.Print(("procs, %s: %d now; seen this session: %s; secret (not shown): %d."):format(fight, #P.order, #names > 0 and table.concat(names, ", ") or "none", P.secret))
 	ns.Print(("  the game's screen art: %s; Pathwise UI's buttons lit: %d of %d; the proc row: %s."):format(
 		art == nil and "unknown" or (art and "on" or "off"), glowing, buttons, ns.Get("units.procs") and "on" or "off"))
 end

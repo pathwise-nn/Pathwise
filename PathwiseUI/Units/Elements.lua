@@ -1,6 +1,7 @@
 -- Buffs and debuffs, and cast bars, for the unit frames.
 --
--- Auras come from C_UnitAuras.GetAuraDataByIndex. Their icons always show
+-- Auras come from C_UnitAuras (U.ReadAuras: by index, else by slot as the
+-- game's own frames read them, else the whole list). Their icons always show
 -- (Texture:SetTexture takes secret values); a stack count and the cooldown
 -- spiral only when the numbers are readable, because Cooldown:SetCooldown
 -- does not take secrets from addon code (Forever's API documentation).
@@ -103,6 +104,66 @@ end
 -- The debuff border color by dispel type (Magic blue, Curse purple...).
 local DISPEL = { Magic = "magic", Curse = "curse", Disease = "disease", Poison = "poison" }
 
+-- The auras of `filter` on `unit`, up to `max`, and the way the game gave
+-- them. In a fight Forever restricts aura reads for addons
+-- (SecretWhenUnitAuraRestricted in UnitAuraDocumentation.lua) and the rows
+-- emptied the moment one began. So three ways, each kept from erroring:
+--   "index": GetAuraDataByIndex, one at a time;
+--   "slots": GetAuraSlots and GetAuraDataBySlot, as AuraUtil.ForEachAura
+--     reads them for the game's own buff frame (Blizzard_FrameXMLUtil/AuraUtil.lua);
+--   "list": GetUnitAuras, a plain list whose contents may be secret.
+-- The first way that gives any aura wins; "refused" when every way errors.
+local function usable(d) return d ~= nil and pcall(function() return d.icon end) end
+local function byIndex(A, unit, filter, max)
+	if not A.GetAuraDataByIndex then return nil end
+	local out = {}
+	for i = 1, max do
+		local ok, d = pcall(A.GetAuraDataByIndex, unit, i, filter)
+		if not ok then if i == 1 then return nil end break end
+		if d == nil then break end
+		if usable(d) then out[#out + 1] = d end
+	end
+	return out
+end
+local function bySlot(A, unit, filter, max)
+	if not (A.GetAuraSlots and A.GetAuraDataBySlot) then return nil end
+	local res = { pcall(A.GetAuraSlots, unit, filter, max) }
+	if not res[1] then return nil end
+	local out = {}
+	for i = 3, #res do -- res[2] is the continuation token
+		local ok, d = pcall(A.GetAuraDataBySlot, unit, res[i])
+		if ok and usable(d) then out[#out + 1] = d end
+		if #out >= max then break end
+	end
+	return out
+end
+local function byList(A, unit, filter, max)
+	if not A.GetUnitAuras then return nil end
+	local ok, list = pcall(A.GetUnitAuras, unit, filter, max)
+	if not ok or type(list) ~= "table" then return nil end
+	local out = {}
+	pcall(function()
+		for _, d in ipairs(list) do
+			if usable(d) then out[#out + 1] = d end
+			if #out >= max then break end
+		end
+	end)
+	return out
+end
+local WAYS = { { "index", byIndex }, { "slots", bySlot }, { "list", byList } }
+function U.ReadAuras(unit, filter, max)
+	local A = C_UnitAuras
+	if not A then return {}, "no aura API" end
+	local empty
+	for _, w in ipairs(WAYS) do
+		local out = w[2](A, unit, filter, max)
+		if out and #out > 0 then return out, w[1] end
+		empty = empty or (out and w[1])
+	end
+	if empty then return {}, empty end
+	return {}, "refused"
+end
+
 local function updateRow(f, a)
 	local on = ns.Get("units.auras")
 	local shown = 0
@@ -114,10 +175,13 @@ local function updateRow(f, a)
 	if filter:find("^HARMFUL") and not filter:find("INCLUDE_NAME_PLATE_ONLY", 1, true) then
 		filter = filter .. "|INCLUDE_NAME_PLATE_ONLY"
 	end
-	local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+	local list, way = {}, nil
+	if on then list, way = U.ReadAuras(f.unit, filter, #a.icons) end
+	a.way = way
 	for i, b in ipairs(a.icons) do
-		local data = on and get and call(get, f.unit, i, filter)
-		if type(data) == "table" then
+		local data = list[i]
+		-- One aura the game won't let us read is skipped, not the whole row.
+		if data ~= nil and pcall(function()
 			b.icon:SetTexture(data.icon)
 			b.auraID, b.filter = data.auraInstanceID, filter
 			local n = readable(data.applications)
@@ -147,6 +211,7 @@ local function updateRow(f, a)
 			end
 			T.SetBorder(b, c or "border")
 			b:Show()
+		end) then
 			shown = shown + 1
 		else
 			b.auraID, b.pwAura = nil, nil
@@ -156,30 +221,32 @@ local function updateRow(f, a)
 	return shown
 end
 
--- /pwui auras: what the game gives Pathwise UI for your target's debuffs.
--- Typed in a fight it shows whether the reads are refused, secret or empty.
+-- /pwui auras: what the game gives Pathwise UI for your buffs and your
+-- target's debuffs, and which way of reading worked (U.ReadAuras). Typed in
+-- a fight it shows whether the reads are refused, secret or empty.
+local function shownIn(row)
+	local n = 0
+	if row then for _, b in ipairs(row.icons) do if b:IsShown() then n = n + 1 end end end
+	return n
+end
+local function describe(unit, filter, what, row)
+	if not C_UnitAuras then return what .. ": no aura API" end
+	if unit ~= "player" and not (UnitExists and UnitExists(unit)) then return what .. ": no target" end
+	local list, way = U.ReadAuras(unit, filter, 40)
+	local secret = false
+	for _, d in ipairs(list) do
+		local ok, id = pcall(function() return d.auraInstanceID end)
+		if not ok or readable(id) == nil then secret = true end
+	end
+	local got = way == "refused" and "refused" or (#list .. " (" .. way .. (secret and ", secret" or "") .. ")")
+	return ("%s: the game gives %s; the frame shows %d"):format(what, got, shownIn(row))
+end
 function U.ReportAuras()
 	local fight = (InCombatLockdown and InCombatLockdown()) and "in a fight" or "out of a fight"
-	local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
-	local filter = "HARMFUL|INCLUDE_NAME_PLATE_ONLY"
-	local state
-	if not get then state = "no aura API"
-	elseif not (UnitExists and UnitExists("target")) then state = "no target"
-	else
-		local n, secret = 0, false
-		for i = 1, 40 do
-			local ok, d = pcall(get, "target", i, filter)
-			if not ok then state = "refused (" .. tostring(d):sub(1, 60) .. ")" break end
-			if type(d) ~= "table" then break end
-			n = n + 1
-			if readable(d.auraInstanceID) == nil then secret = true end
-		end
-		state = state or (n .. " debuff(s)" .. (secret and ", secret" or ""))
-	end
-	local f = U.frames and U.frames.target
-	local shown = 0
-	if f and f.auras then for _, b in ipairs(f.auras.icons) do if b:IsShown() then shown = shown + 1 end end end
-	ns.Print(("target debuffs, %s: the game gives %s; the frame shows %d."):format(fight, state, shown))
+	local p, t = U.frames and U.frames.player, U.frames and U.frames.target
+	ns.Print(("auras, %s. %s. %s."):format(fight,
+		describe("player", "HELPFUL", "your buffs", p and p.buffs),
+		describe("target", "HARMFUL|INCLUDE_NAME_PLATE_ONLY", "target debuffs", t and t.auras)))
 end
 ns.Commands.auras = function() U.ReportAuras() end
 

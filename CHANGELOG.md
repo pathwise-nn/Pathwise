@@ -6,6 +6,17 @@ that version's section.
 
 ## Unreleased
 
+### Pathwise UI: buffs and debuffs in a fight
+- Your buffs (and procs that come as buffs) showed until a fight began, then
+  all went. In a fight the game limits how addons read auras; the rows now
+  try the way the game's own buff frame reads them (by slot), then the whole
+  list, before giving up. One aura that can't be read is skipped instead of
+  emptying the row. Not checked in game.
+- `/pwui auras` now reports your buffs as well as your target's debuffs, and
+  which way of reading worked. `/pwui procs` counts procs the game sent with
+  a secret spell (those can't show yet). Typed in a fight, both say what to
+  fix next.
+
 ## 0.3.22 (2026-11-29)
 
 ### Pathwise UI: procs over your frame
