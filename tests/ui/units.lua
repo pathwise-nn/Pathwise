@@ -492,3 +492,32 @@ test("your cast bar: over the topmost action bar, the game's silenced; under you
 	U.UpdateCast(U.frames.player)
 	ok(not cb.shown, "the game's: Pathwise's stays hidden")
 end)
+
+test("procs: the game's lit-up spells show over your frame, for any class, and go when it says", function()
+	local stub, ns = fresh(function()
+		C_Spell = { GetSpellTexture = function(id) return 1000 + id end, GetSpellName = function(id) return "Spell " .. id end }
+		GetCVarBool = function() return false end
+	end)
+	local row = PathwiseUI_Procs
+	ok(not row.shown, "nothing yet")
+	stub.fire("SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", 30455) -- a button lights up
+	stub.fire("SPELL_ACTIVATION_OVERLAY_SHOW", 44544, 450914, 1, 1, 1, 1, 1) -- screen art
+	ok(row.shown, "shown")
+	ok(row.icons[1].shown and row.icons[2].shown and not row.icons[3].shown, "two")
+	eq(row.icons[1].icon.texture, 31455, "the first one's icon")
+	eq(row.icons[2].spellID, 44544, "in the order they came")
+	stub.fire("SPELL_ACTIVATION_OVERLAY_GLOW_HIDE", 30455)
+	eq(row.icons[1].spellID, 44544, "the first one went")
+	stub.fire("SPELL_ACTIVATION_OVERLAY_HIDE") -- all the screen art
+	ok(not row.shown, "all gone")
+	stub.fire("SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", stub.Secret(1)) -- a secret spell: left out, no error
+	ok(not row.shown, "a secret spell left out")
+	stub.fire("SPELL_ACTIVATION_OVERLAY_GLOW_SHOW", 30455)
+	ns.Set("units.procs", false)
+	ok(not row.shown, "switched off")
+	SlashCmdList.PATHWISEUI("procs")
+	local all = table.concat(stub.printed, "\n")
+	ok(all:find("seen this session: Spell 30455, Spell 44544", 1, true), all)
+	ok(all:find("the game's screen art: off", 1, true), all)
+	C_Spell, GetCVarBool = nil, nil
+end)

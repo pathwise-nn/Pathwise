@@ -34,6 +34,7 @@ C.CATEGORIES = {
 				"As the health text. Auto: numbers on you and your target, the current one on the rest." },
 			{ "toggle", "Buffs and debuffs on you and your target, debuffs on party", "units.auras", "Curses, poisons, magic and diseases framed in their color." },
 			{ "toggle", "Only your own debuffs", "units.onlyMyDebuffs" },
+			{ "toggle", "Procs over your frame", "units.procs", "The spells the game lights up for you (a proc, a reaction, a finisher), as icons over your unit frame, for every class." },
 			{ "toggle", "Cast bars", "units.castbars" },
 			{ "choice", "Your cast bar", "units.castbarSpot", { key = "cbs", { "Over the action bars", "bars" }, { "Under your frame", "frame" }, { "The game's", "game" } } },
 			{ "text", "Pathwise's bar shows your casts in place of the game's. The game's comes back after a reload.", "muted" },

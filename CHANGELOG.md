@@ -6,6 +6,20 @@ that version's section.
 
 ## Unreleased
 
+### Pathwise UI: procs over your frame
+- A Frost Mage saw nothing for their procs. New: the spells the game lights
+  up for you (procs, reactions, finishers), for every class, show as icons
+  in your accent over your unit frame, and go when the game says they're
+  over. The list is the game's own, not ours: whatever lights up an action
+  button or puts art around the middle of the screen in the game's own
+  interface. Pathwise UI's action buttons still light up as the game's do.
+  Unit frames: Procs over your frame (on by default). Not checked in game.
+- A proc the game doesn't announce that way shows in the aura rows: a buff
+  on you over your frame, a debuff you put on your target over its frame.
+- New: `/pwui procs` prints which procs the game announced this session,
+  whether its screen art is on, and how many of your buttons are lit, for
+  a bug report.
+
 ## 0.3.21 (2026-11-29)
 
 ### Pathwise: Forever's new quests on the Horde 40-60 routes
