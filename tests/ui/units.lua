@@ -298,6 +298,34 @@ test("unit frames: buffs and debuffs stay when a fight starts and the game refus
 	A.GetAuraDataByIndex, A.GetUnitAuras = byIndex, nil
 end)
 
+test("unit frames: your buffs stay when you're hit and the game gives nothing, and come back after the fight", function()
+	local stub, ns = fresh(function(s)
+		withTarget(s)
+		s.auras.player = { HELPFUL = { { icon = 135841, auraInstanceID = 5 }, { icon = 136048, auraInstanceID = 6 } } }
+		s.auras.target = { HARMFUL = { { icon = 135848, auraInstanceID = 7 } } }
+	end)
+	local p, t = ns.Units.frames.player, ns.Units.frames.target
+	ok(p.buffs.icons[1].shown and p.buffs.icons[2].shown, "shown before the fight")
+	local A = C_UnitAuras
+	local byIndex = A.GetAuraDataByIndex
+	A.GetAuraDataByIndex = function() return nil end -- the game gives nothing in the fight
+	stub.combat = true
+	stub.fire("PLAYER_REGEN_DISABLED")
+	stub.fire("UNIT_AURA", stub.Secret("player"))
+	stub.fire("UNIT_AURA", stub.Secret("target"))
+	ok(p.buffs.icons[1].shown and p.buffs.icons[2].shown, "your buffs kept in the fight")
+	ok(not t.auras.icons[1].shown, "another frame's unit can change: not kept")
+	SlashCmdList.PATHWISEUI("auras")
+	ok(lastPrint(stub):find("kept from before the fight", 1, true), lastPrint(stub))
+	-- The fight ends: the reads answer again and every row is redrawn at once.
+	A.GetAuraDataByIndex = byIndex
+	stub.auras.player.HELPFUL = { { icon = 135841, auraInstanceID = 5 } }
+	stub.combat = false
+	stub.fire("PLAYER_REGEN_ENABLED")
+	ok(p.buffs.icons[1].shown and not p.buffs.icons[2].shown, "your buffs redrawn as they are now")
+	ok(t.auras.icons[1].shown, "the target's debuff back without waiting for an aura change")
+end)
+
 test("unit frames: bleeds and taunts (nameplate-only debuffs) show on the target, as on the game's frame", function()
 	local stub, ns = fresh(function(s)
 		withTarget(s)

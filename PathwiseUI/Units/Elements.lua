@@ -178,6 +178,16 @@ local function updateRow(f, a)
 	local list, way = {}, nil
 	if on then list, way = U.ReadAuras(f.unit, filter, #a.icons) end
 	a.way = way
+	-- Your own frame in a fight, when the game gives nothing (refused or
+	-- empty) though the row had auras: they stay as they were until the
+	-- fight ends (PLAYER_REGEN_ENABLED redraws every row), instead of the
+	-- row going blank the moment you're hit. Only yours: another frame's
+	-- unit can change in the fight.
+	if on and #list == 0 and f.unit == "player" and (InCombatLockdown and InCombatLockdown()) and (a.shown or 0) > 0 then
+		a.kept = true
+		return a.shown
+	end
+	a.kept = nil
 	for i, b in ipairs(a.icons) do
 		local data = list[i]
 		-- One aura the game won't let us read is skipped, not the whole row.
@@ -218,6 +228,7 @@ local function updateRow(f, a)
 			b:Hide()
 		end
 	end
+	a.shown = shown
 	return shown
 end
 
@@ -239,7 +250,7 @@ local function describe(unit, filter, what, row)
 		if not ok or readable(id) == nil then secret = true end
 	end
 	local got = way == "refused" and "refused" or (#list .. " (" .. way .. (secret and ", secret" or "") .. ")")
-	return ("%s: the game gives %s; the frame shows %d"):format(what, got, shownIn(row))
+	return ("%s: the game gives %s; the frame shows %d%s"):format(what, got, shownIn(row), row and row.kept and ", kept from before the fight" or "")
 end
 function U.ReportAuras()
 	local fight = (InCombatLockdown and InCombatLockdown()) and "in a fight" or "out of a fight"

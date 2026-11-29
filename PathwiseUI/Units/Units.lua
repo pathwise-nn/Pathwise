@@ -544,6 +544,9 @@ ns.RegisterEvent("PLAYER_ENTERING_WORLD", function() U.UpdateAll() end)
 ns.RegisterEvent("PLAYER_REGEN_DISABLED", function() if frames.player then U.UpdateMarks(frames.player) end end)
 ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
 	if frames.player then U.UpdateMarks(frames.player) end
+	-- The fight is over and the auras readable again: every row redrawn now,
+	-- not at the next aura change (a row emptied in the fight stayed blank).
+	for _, f in pairs(frames) do if f.auras then pcall(U.UpdateAuras, f) end end
 	if U.pending then U.pending = false U.Build() end
 end)
 ns.RegisterEvent("PLAYER_UPDATE_RESTING", function() if frames.player then U.UpdateMarks(frames.player) end end)
