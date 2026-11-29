@@ -6,6 +6,14 @@ that version's section.
 
 ## Unreleased
 
+### Pathwise UI: your buffs when you're hit
+- Your buff row went blank the moment you took damage, and stayed blank
+  after the fight. Now, when the game gives nothing in a fight, your own
+  frame keeps the buffs it showed until the fight ends (one that runs out
+  mid-fight stays until then), and every aura row is redrawn the moment a
+  fight ends. Other frames aren't kept, since their unit can change.
+  `/pwui auras` says when your row is kept. Not checked in game.
+
 ## 0.3.23 (2026-11-29)
 
 ### Pathwise UI: buffs and debuffs in a fight
