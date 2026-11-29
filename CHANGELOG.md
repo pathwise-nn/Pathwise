@@ -6,6 +6,8 @@ that version's section.
 
 ## Unreleased
 
+## 0.3.22 (2026-11-29)
+
 ### Pathwise UI: procs over your frame
 - A Frost Mage saw nothing for their procs. New: the spells the game lights
   up for you (procs, reactions, finishers), for every class, show as icons
