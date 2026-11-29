@@ -244,7 +244,58 @@ test("unit frames: debuffs on the target in a fight, when the game makes them se
 	stub.combat = true
 	SlashCmdList.PATHWISEUI("auras")
 	stub.combat = false
-	ok(lastPrint(stub):find("in a fight: the game gives 2 debuff(s), secret; the frame shows 2", 1, true), lastPrint(stub))
+	ok(lastPrint(stub):find("target debuffs: the game gives 2 (index, secret); the frame shows 2", 1, true), lastPrint(stub))
+end)
+
+test("unit frames: buffs and debuffs stay when a fight starts and the game refuses reads by index", function()
+	local stub, ns = fresh(function(s)
+		withTarget(s)
+		s.auras.player = { HELPFUL = { { icon = 135841, auraInstanceID = 5 }, { icon = 136048, auraInstanceID = 6 } } }
+		s.auras.target = { HARMFUL = { { icon = 135848, auraInstanceID = 7 } } }
+	end)
+	local p, t = ns.Units.frames.player, ns.Units.frames.target
+	ok(p.buffs.icons[1].shown and p.buffs.icons[2].shown and t.auras.icons[1].shown, "shown before the fight")
+	-- The fight: reads by index error, the game's own way (by slot) answers
+	-- with secret data.
+	local A = C_UnitAuras
+	local byIndex = A.GetAuraDataByIndex
+	local function list(u, filter)
+		local l = stub.auras[u] and (stub.auras[u][filter] or stub.auras[u][(filter or ""):match("^(%u+)")]) or {}
+		local out = {}
+		for i, d in ipairs(l) do out[i] = { icon = stub.Secret(d.icon), auraInstanceID = stub.Secret(d.auraInstanceID) } end
+		return out
+	end
+	A.GetAuraDataByIndex = function() error("restricted") end
+	A.GetAuraSlots = function(u, filter)
+		local slots = {}
+		for i in ipairs(list(u, filter)) do slots[i] = u .. "|" .. filter .. "|" .. i end
+		return nil, unpack(slots)
+	end
+	A.GetAuraDataBySlot = function(u, slot)
+		local _, filter, i = slot:match("^(.-)|(.*)|(%d+)$")
+		return list(u, filter)[tonumber(i)]
+	end
+	stub.combat = true
+	stub.fire("PLAYER_REGEN_DISABLED")
+	stub.fire("UNIT_AURA", stub.Secret("player"))
+	stub.fire("UNIT_AURA", stub.Secret("target"))
+	ok(p.buffs.icons[1].shown and p.buffs.icons[2].shown, "your buffs still shown in the fight")
+	ok(issecretvalue(p.buffs.icons[1].icon.texture), "from the game's secret data")
+	ok(t.auras.icons[1].shown, "the target's debuff too")
+	SlashCmdList.PATHWISEUI("auras")
+	ok(lastPrint(stub):find("your buffs: the game gives 2 (slots, secret); the frame shows 2", 1, true), lastPrint(stub))
+	-- No slots either: the whole list.
+	A.GetAuraSlots, A.GetAuraDataBySlot = nil, nil
+	A.GetUnitAuras = function(u, filter) return list(u, filter) end
+	stub.fire("UNIT_AURA", stub.Secret("player"))
+	ok(p.buffs.icons[1].shown and p.buffs.icons[2].shown, "still shown from the list")
+	-- Every way refused: the report says so.
+	A.GetUnitAuras = function() error("restricted") end
+	SlashCmdList.PATHWISEUI("auras")
+	ok(lastPrint(stub):find("your buffs: the game gives refused", 1, true), lastPrint(stub))
+	for _, line in ipairs(stub.printed) do ok(not tostring(line):find("error", 1, true), line) end
+	stub.combat = false
+	A.GetAuraDataByIndex, A.GetUnitAuras = byIndex, nil
 end)
 
 test("unit frames: bleeds and taunts (nameplate-only debuffs) show on the target, as on the game's frame", function()
@@ -519,5 +570,6 @@ test("procs: the game's lit-up spells show over your frame, for any class, and g
 	local all = table.concat(stub.printed, "\n")
 	ok(all:find("seen this session: Spell 30455, Spell 44544", 1, true), all)
 	ok(all:find("the game's screen art: off", 1, true), all)
+	ok(all:find("secret (not shown): 1", 1, true), all)
 	C_Spell, GetCVarBool = nil, nil
 end)
