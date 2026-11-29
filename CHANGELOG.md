@@ -6,6 +6,8 @@ that version's section.
 
 ## Unreleased
 
+## 0.3.24 (2026-11-29)
+
 ### Pathwise UI: your buffs when you're hit
 - Your buff row went blank the moment you took damage, and stayed blank
   after the fight. Now, when the game gives nothing in a fight, your own
