@@ -6,6 +6,24 @@ that version's section.
 
 ## Unreleased
 
+### Pathwise: Forever's new quests on the Horde 40-60 routes
+- Twelve quests that Forever added now sit on the Horde routes, each where
+  the route already passes, all optional. Taken from a player's Pathwise
+  Insights log (issue 114); every giver, drop and place comes from the quest
+  data.
+  - **Azshara 40-50:** Home on the Range and Gettin' Buzzed (Kurll) by the
+    hippogryphs, and Long Walks on the Beach (Izvi) at the Ruins of Eldarath.
+  - **Azshara 50-60:** Forever's Betrayed chain, now on the route: Seals of
+    the Sin'dorei, An Explosive Gambit and Revenge Exacted. Also Blue Gold
+    and Remote Contact.
+  - **Tanaris:** Gritty Business and Dunemaul Dues.
+  - **The Hinterlands:** Witch Doctor Ti'ik.
+  - **Stranglethorn Vale:** Anything of Value, at Zul'Kunda.
+  - **Riverglades:** The Goblin Trader, Kreza's blade carried to Friz in
+    Powderfuse Port.
+- The Russian text for Rimtori's camp in Azshara shows in English until it
+  is translated again. Not yet checked in game.
+
 ## 0.3.20 (2026-11-27)
 
 ### Pathwise Heal: trinkets on clicks and hover keys
