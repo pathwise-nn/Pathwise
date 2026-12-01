@@ -6,6 +6,8 @@ that version's section.
 
 ## Unreleased
 
+## 0.3.25 (2026-12-01)
+
 ### Pathwise: tidier leveling routes
 - Less walking back and forth, about 4,000 yards less in all:
   - **Swamp of Sorrows (Alliance):** the Caravan Chest is done beside
