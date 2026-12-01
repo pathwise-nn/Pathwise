@@ -60,6 +60,15 @@ local FIXES = {
 			add = { { "have", 16408, 1, at = { 1440, 46, 70 }, name = "Befouled Water Globe", optional = true },
 				{ "accept", 1918, optional = true } },
 			after = { "complete", 25 } },
+		-- A globe found on that second trip went nowhere: the route hands
+		-- The Befouled Element in (and takes Je'neu of the Earthen Ring, 824,
+		-- its follow-up, from the same Mastok Wrilehiss) only on the first
+		-- Splintertree stop. The hearth back to Splintertree passes Mastok
+		-- again; once done, these show as done.
+		{ why = "a globe from the second Mystral Lake trip, handed in at Splintertree",
+			add = { { "turnin", 1918, at = { 1440, 73.67, 60 }, who = "Mastok Wrilehiss", optional = true },
+				{ "accept", 824, at = { 1440, 73.67, 60 }, who = "Mastok Wrilehiss", optional = true } },
+			after = { "turnin", 25 } },
 	},
 	-- The Apes of Un'Goro (4289) has no prerequisite and opens at 47 (the
 	-- data), so Torwa gives it on the first visit; the route came back to
@@ -179,6 +188,10 @@ local FIXES = {
 		{ why = "Long Walks on the Beach, to Izvi",
 			add = { { "turnin", 91568, at = { 1447, 22.53, 51.84 }, who = "Izvi Gildfizz", optional = true } },
 			before = { "turnin", 3517 } },
+		{ why = "Beneath Nordrassil, for Nara Wildmane in Thunder Bluff (see the Winterspring route)",
+			add = { { "accept", 92346, at = { 1447, 22.56, 51.42 }, who = "Jediga", optional = true },
+				{ "note", "Beneath Nordrassil is a letter for Thunder Bluff: keep it until the guide goes there, at the end of the Winterspring route." } },
+			after = { "accept", 3517 } },
 	},
 	-- Darsok gives Letter to Jin'Zil once Serena Bloodfeather (876) is in;
 	-- the Stonetalon route goes to Jin'Zil's cave for his own quest.
@@ -287,9 +300,150 @@ local FIXES = {
 	["forever/alliance/30-40/05-arathi-highlands"] = {
 		{ why = "Krazek's ore comes from the Lesser Bloodstone Deposits, not the kobolds (the data)", step = "Drywhisker Gorge",
 			note = "The Drywhisker kobolds dig in the gorge east of Hammerfall (Horde); skirt the town to the north. They drop the motes. Krazek's Lesser Bloodstone Ore is mined from the Lesser Bloodstone Deposits in the gorge: Mining only." },
+		{ why = "The Visiting Mage, from Magtoor",
+			add = { { "accept", 93464, at = { 1435, 25.98, 31.4 }, who = "Magtoor", optional = true },
+				{ "note", "The Visiting Mage is for Azore Aldamort in Desolace: keep it until the guide goes there, in the Badlands route." } },
+			after = { "turnin", 1389 } },
+		{ why = "An Acquaintance in Southshore, carried from Brother Nimetz",
+			add = { { "turnin", 95786, at = { 1424, 50.57, 57.09 }, who = "Loremaster Dibbs", optional = true } },
+			after = { "turnin", 538 } },
+		-- The Caravan Chest for The Lost Caravan (1421) stands in the Fallow
+		-- Sanctuary beside Galen's cage (the data: object 28024 at 64.46,18.3;
+		-- Galen 65.47,18.16), where the route goes for Galen; it went there and
+		-- back from Watcher Biggs first (tools/routes/efficiency.lua: an
+		-- out-and-back). Biggs guards the junction the road out to Deadwind
+		-- Pass passes on the way back to Darkshire.
+		{ why = "the Caravan Chest, beside Galen's cage", move = { "complete", 1421 }, before = { "accept", 1393 } },
+		{ why = "the reagents to Biggs, on the road out", move = { "turnin", 1421 }, before = { "note", "Fly to Stormwind" } },
+		{ step = "Galen Goodward", why = "the Caravan Chest, beside Galen's cage",
+			note = "Galen is caged at the north end of the sanctuary, and the Caravan Chest Biggs sent you for lies beside the cage: take the reagents first. Then free Galen and keep him alive on the walk out; his strongbox waits by the road afterwards." },
+		{ step = "Fly to Stormwind", why = "the reagents to Biggs, on the road out",
+			note = "Back south along the road to Watcher Biggs at the junction, then west through Deadwind Pass to Darkshire." },
 	},
 	["forever/alliance/07-thousand-needles"] = {
 		{ why = "Lightforge Ingots is not offered this early", drop = { "*", 526 } },
+	},
+	-- They Call Him Smiling Jim (1282): Guard Byron's word for Captain Garran
+	-- Vimes, both in Theramore (the data: start 4921, end 4944, no
+	-- objectives, no prerequisite, level 35). The route binds at the inn by
+	-- Byron, then walks to Tervosh beside the citadel where Vimes waits.
+	["forever/alliance/40-50/01-stranglethorn-vale"] = {
+		{ why = "They Call Him Smiling Jim, from Guard Byron",
+			add = { { "accept", 1282, at = { 1445, 66.15, 46.07 }, who = "Guard Byron", optional = true } },
+			after = { "accept", 1204 } },
+		{ why = "They Call Him Smiling Jim, to Vimes at the top of the citadel",
+			add = { { "turnin", 1282, at = { 1445, 68.21, 48.62 }, who = "Captain Garran Vimes", optional = true } },
+			after = { "accept", 1266 } },
+	},
+	-- Raven Hill (163): Elaine Carevin sends you to Jitters (the data: start
+	-- 633, end 288, no objectives, no prerequisite, level 20). The route takes
+	-- her two quests in Darkshire and stands by Jitters later. His next,
+	-- Jitters' Growling Gut (5), is for Chef Grual back in Darkshire, which
+	-- the route has left by then.
+	["forever/alliance/05-duskwood"] = {
+		{ why = "Raven Hill, from Elaine Carevin",
+			add = { { "accept", 163, at = { 1431, 75.34, 48.75 }, who = "Elaine Carevin", optional = true } },
+			after = { "accept", 165 } },
+		{ why = "Raven Hill, to Jitters",
+			add = { { "turnin", 163, at = { 1431, 18.38, 56.37 }, who = "Jitters", optional = true },
+				{ "note", "Jitters' next, Jitters' Growling Gut, is for Chef Grual in Darkshire: leave it." } },
+			after = { "turnin", 453 } },
+	},
+	-- Feathermoon Stronghold (7494): Herald Moonstalker's call to Latronicus
+	-- Moonspear (the data: start 10878, end 7877, no objectives, level 57,
+	-- from 54). The route takes The New Frontier from the same herald and
+	-- flies to Feathermoon three stops later. Latronicus's next,
+	-- Lethtendris's Web (7488), is in Dire Maul.
+	-- Beneath Nordrassil (92345): Commander Truesong's word for Mathrengyl
+	-- Bearwalker (the data: start 239822, end 4217, no objectives, level 55,
+	-- from 45), carried from Talrendis Point (the Burning Steppes route) to
+	-- the Cenarion Enclave, where this route hands two quests in to him.
+	-- His next, Get to the Roots of It (92344), wants Nordrassil Root Caps
+	-- from Blackmaw Hold.
+	["forever/alliance/50-60/04-western-plaguelands"] = {
+		{ why = "Beneath Nordrassil, carried from Talrendis Point",
+			add = { { "turnin", 92345, at = { 1457, 35.37, 8.4 }, who = "Mathrengyl Bearwalker", optional = true },
+				{ "note", "Mathrengyl's next, Get to the Roots of It, sends you to Blackmaw Hold: leave it." } },
+			after = { "turnin", 4986 } },
+		{ why = "Feathermoon Stronghold, from Herald Moonstalker",
+			add = { { "accept", 7494, at = { 1457, 47.81, 81.97 }, who = "Herald Moonstalker", optional = true } },
+			after = { "accept", 1047 } },
+		{ why = "Feathermoon Stronghold, to Latronicus Moonspear",
+			add = { { "turnin", 7494, at = { 1444, 30.38, 46.17 }, who = "Latronicus Moonspear", optional = true },
+				{ "note", "Latronicus's next, Lethtendris's Web, is in Dire Maul: leave it." } },
+			after = { "accept", 3445 } },
+	},
+	["forever/alliance/50-60/01-burning-steppes"] = {
+		{ why = "Beneath Nordrassil, for Mathrengyl in Darnassus (see the Western Plaguelands route)",
+			add = { { "accept", 92345, at = { 1447, 11.81, 78.36 }, who = "Commander Truesong", optional = true },
+				{ "note", "Beneath Nordrassil is a letter for Darnassus: keep it until the guide goes there, in the Western Plaguelands route." } },
+			after = { "accept", 5536 } },
+	},
+	-- Beneath Nordrassil (92346): Jediga's word for Nara Wildmane, carried
+	-- from Valormok to Elder Rise (see the Azshara 40-50 fix above).
+	["forever/horde/50-60/03-winterspring"] = {
+		{ why = "Beneath Nordrassil, carried from Valormok",
+			add = { { "turnin", 92346, at = { 1456, 75.65, 31.61 }, who = "Nara Wildmane", optional = true },
+				{ "note", "Nara's next, Get to the Roots of It, sends you to Blackmaw Hold: leave it." } },
+			after = { "turnin", 4987 } },
+	},
+	["forever/alliance/30-40/04-stranglethorn-vale"] = {
+		{ why = "An Acquaintance in Southshore, for Dibbs (see the Arathi route)",
+			add = { { "accept", 95786, at = { 1434, 37.83, 3.56 }, who = "Brother Nimetz", optional = true },
+				{ "note", "An Acquaintance in Southshore is for Loremaster Dibbs: keep it until the guide goes to Southshore, in the Arathi route." } },
+			after = { "turnin", 205 } },
+	},
+	["forever/alliance/30-40/06-badlands"] = {
+		{ why = "The Visiting Mage, carried from Magtoor",
+			add = { { "turnin", 93464, at = { 1443, 38.88, 27.16 }, who = "Azore Aldamort", optional = true } },
+			before = { "accept", 6027 } },
+	},
+	-- The Waterspring Field Wastewanders (1691's rogues, shadow mages and
+	-- assassins, and the water pouches for 1878) camp around Caliph
+	-- Scorpidsting (the data: their spawns 58-66, 32-40; Caliph 61.77,38.17),
+	-- whom the route already rides out to near its end, then hearths to
+	-- Gadgetzan. The route also went there and back early on for them alone
+	-- (tools/routes/efficiency.lua: an out-and-back; this saves about 1,270
+	-- yards). Gadgetzan's other quests, taken on that return, need nothing
+	-- 1691 or 1878 opens (the data: no prerequisites) and are open at 45.
+	["forever/alliance/40-50/04-tanaris"] = {
+		{ why = "More Wastewander Justice, with Caliph", move = { "complete", 1691 }, before = { "complete", 2781 } },
+		{ why = "Water Pouch Bounty, with Caliph", move = { "complete", 1878 }, after = { "complete", 1691 } },
+		{ why = "Water Pouch Bounty, after the hearth", move = { "turnin", 1878 }, after = { "turnin", 2781 } },
+		{ why = "More Wastewander Justice, after the hearth", move = { "turnin", 1691 }, after = { "turnin", 1878 } },
+		{ why = "Gadgetzan's quests on the first return", move = { "accept", 2605 }, after = { "accept", 1691 } },
+		{ why = "Gadgetzan's quests on the first return", move = { "accept", 5863 }, after = { "accept", 2605 } },
+		{ why = "Gadgetzan's quests on the first return", move = { "accept", 3022 }, after = { "accept", 5863 } },
+		{ why = "Gadgetzan's quests on the first return", move = { "accept", 3362 }, after = { "accept", 3022 } },
+		{ why = "Gadgetzan's quests on the first return", move = { "accept", 992 }, after = { "accept", 3362 } },
+		{ step = "Caliph Scorpidsting", why = "the Wastewander camp, all at once",
+			note = "Ride south-east to Waterspring Field. The Wastewander rogues, shadow mages and assassins camp all around Caliph and carry the water pouches: work through them for Bilgewhizzle and Luglunket on the way in, and clear around Caliph before you pull him." },
+	},
+	-- Winna Hazzard and Trull Failbane stand at Bloodvenom Post, a short ride
+	-- north of the Jaedenar braziers (the data: Winna 34.21,52.34, Trull
+	-- 34.73,52.79; the braziers about 36,56). The route did the braziers,
+	-- rode back to Greta at the Sanctuary twice, then rode all the way north
+	-- again for the two hand-ins (tools/routes/efficiency.lua: an
+	-- out-and-back; this saves about 680 yards). Both are ready by then:
+	-- A Strange One is a word from Everlook, Wild Guardians was finished in
+	-- Winterspring.
+	["forever/horde/50-60/07-felwood"] = {
+		{ why = "A Strange One, at Bloodvenom Post beside the braziers", move = { "turnin", 6605 }, after = { "complete", 5165 } },
+		{ why = "Wild Guardians, at Bloodvenom Post beside the braziers", move = { "turnin", 4741 }, after = { "turnin", 6605 } },
+		{ why = "Trull's word goes with his hand-in", move = { "note", "Trull's next Wild Guardians would bring you back here from Winterspring. Skip it." }, after = { "turnin", 4741 } },
+		{ step = "Dousing the Flames of Protection", why = "Bloodvenom Post, on the braziers' trip",
+			note = "Ride north-west to Jaedenar. The four braziers stand among the Shadow Council's buildings; use the Cleansed Water on each one. Bloodvenom Post is just up the road to the north: see Winna Hazzard and Trull Failbane there before riding back to Greta." },
+	},
+	-- Stolen Booty (888) goes to Gazlowe, beside Sputtervalve in Ratchet; the
+	-- route comes back to Sputtervalve later for Samophlange (902). Keeping
+	-- the boots and the lens until then spares a walk from the beach north
+	-- to Ratchet and west again (tools/routes/efficiency.lua: an
+	-- out-and-back). Nothing waits on 888 (the data: no follow-up).
+	["forever/horde/02-the-barrens"] = {
+		{ why = "Stolen Booty, to Gazlowe on the later Ratchet visit", move = { "turnin", 888 }, after = { "turnin", 902 } },
+	},
+	["forever/horde/orc-troll/02-the-barrens"] = {
+		{ why = "Stolen Booty, to Gazlowe on the later Ratchet visit", move = { "turnin", 888 }, after = { "turnin", 902 } },
 	},
 }
 
@@ -421,6 +575,9 @@ local OPTIONAL = {
 	["forever/horde/orc-troll/01-durotar"] = {
 		{ "accept", 832, "the Eye of Burning Shadow drops only from Gazz'uz at the back of Skull Rock" },
 		{ "have", 4903, "the Eye of Burning Shadow drops only from Gazz'uz at the back of Skull Rock" },
+	},
+	["forever/alliance/40-50/05-the-hinterlands"] = {
+		{ "*", 704, "Agmond's Fate is a level 38 quest at 46-48: little experience for the walk back to Ironband's camp" },
 	},
 }
 for id, list in pairs(OPTIONAL) do

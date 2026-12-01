@@ -6,6 +6,28 @@ that version's section.
 
 ## Unreleased
 
+### Pathwise: tidier leveling routes
+- Less walking back and forth, about 4,000 yards less in all:
+  - **Swamp of Sorrows (Alliance):** the Caravan Chest is done beside
+    Galen's cage, not on its own trip.
+  - **Tanaris (Alliance):** the Waterspring Field Wastewanders are done
+    together with Caliph Scorpidsting.
+  - **Felwood (Horde, 58-60):** Winna and Trull are seen at Bloodvenom Post
+    on the trip to the braziers.
+  - **The Barrens (Horde):** Stolen Booty goes to Gazlowe on the later
+    Ratchet visit.
+- Letters and errands the routes already walk past, all optional:
+  - They Call Him Smiling Jim and Raven Hill.
+  - Feathermoon Stronghold.
+  - Beneath Nordrassil (both factions).
+  - The Visiting Mage.
+  - An Acquaintance in Southshore.
+- **Ashenvale (Horde):** a Befouled Water Globe found on the second trip to
+  Mystral Lake is now handed in at Splintertree.
+- **Hinterlands (Alliance):** Agmond's Fate is optional; it is a level 38
+  quest on a 46-48 route.
+- Not yet checked in game.
+
 ## 0.3.24 (2026-11-29)
 
 ### Pathwise UI: your buffs when you're hit
