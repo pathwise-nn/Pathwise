@@ -6,6 +6,8 @@ that version's section.
 
 ## Unreleased
 
+## 0.3.26 (2026-12-02)
+
 ### A Mount Hyjal route for the Horde
 - New leveling route, Mount Hyjal (Horde, levels 56-59), in the Routes
   list: Ketharas and the Tainted Foothills, the Felblood Scar, Elderwild and
