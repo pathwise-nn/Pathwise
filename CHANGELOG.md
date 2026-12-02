@@ -6,6 +6,21 @@ that version's section.
 
 ## Unreleased
 
+### A Mount Hyjal route for the Horde
+- New leveling route, Mount Hyjal (Horde, levels 56-59), in the Routes
+  list: Ketharas and the Tainted Foothills, the Felblood Scar, Elderwild and
+  Barkskin Burrow, the Shrine of Aviana, Dae'gun, the Summit of Eternity,
+  and the Wild Gods to the end. About 110 quests the routes had none of.
+- One trip each to Everlook and to Moonglade, and two to Dae'gun. Letters
+  from Felwood, Un'Goro, Azshara and Tirisfal are handed in on the
+  way if you carry them.
+- Pathwise's own route, not Polestar's: every quest, giver and place is
+  from the quest data. The order follows a player's Pathwise Insights log
+  that went from 56 to 59 on Hyjal (thank you for sharing it). It isn't in
+  the 1-60 chain yet: pick it from Routes.
+- Pathwise Insights times it too, for players without Pathwise.
+- Not yet walked in game from start to end.
+
 ## 0.3.25 (2026-12-01)
 
 ### Pathwise: tidier leveling routes
