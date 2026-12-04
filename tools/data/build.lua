@@ -688,9 +688,17 @@ for id, q in pairs(quests) do
 	end
 end
 local zones = {}
+-- Quests far above the zone's median are left out first: a starting zone's
+-- riding quests (level 40 and 60) and dungeon quests given in town are not
+-- its leveling range.
+local OUTLIER = 15
 local function range(list)
 	if #list < 6 then return nil end -- too few quests to call it a leveling zone
 	table.sort(list)
+	local median = list[math.floor((#list + 1) / 2)]
+	local kept = {}
+	for _, level in ipairs(list) do if level <= median + OUTLIER then kept[#kept + 1] = level end end
+	list = kept
 	local lo = list[math.max(1, math.floor(#list * 0.1 + 0.5))]
 	local hi = list[math.min(#list, math.floor(#list * 0.9 + 0.5))]
 	return { lo, hi, #list }
@@ -869,10 +877,18 @@ local function sortedIds(t)
 	return list
 end
 
-local commit = "unknown"
-do
-	local p = io.popen('git -C "' .. SRC .. '" rev-parse --short HEAD 2>nul || git -C "' .. SRC .. '" rev-parse --short HEAD 2>/dev/null')
-	if p then commit = (p:read("*l") or "unknown"):gsub("%s", "") p:close() end
+-- The QuestieDB commit: PATHWISE_QUESTIEDB_COMMIT when set (for sources
+-- exported with `git archive`), else SRC's own git checkout. A SRC that is
+-- only a folder inside another repository (Pathwise's own) gives "unknown",
+-- not that repository's commit.
+local commit = os.getenv("PATHWISE_QUESTIEDB_COMMIT") or "unknown"
+if commit == "unknown" then
+	local p = io.popen('git -C "' .. SRC .. '" rev-parse --show-prefix --short HEAD 2>&1')
+	if p then
+		local prefix, head = p:read("*l"), p:read("*l")
+		p:close()
+		if prefix == "" and head and head:match("^%x+$") then commit = head end
+	end
 end
 
 local f = assert(io.open(OUT, "wb"))
