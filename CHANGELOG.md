@@ -6,6 +6,24 @@ that version's section.
 
 ## Unreleased
 
+### Newer quest data
+- Quest data from QuestieDB's latest Forever data (commit 52c3eea,
+  2026-12-03): 27 more quests, 93 more NPCs and 26 more objects; 71 quests
+  with changed prerequisites, 83 with changed givers or finishers, 108 with
+  new objectives and 211 with race or class limits from players' traces.
+  Pathwise Gear's Best in Slot rebuilt from it.
+- Pathwise Loot rebuilt from it and from Forever's newest client build
+  (1.60.1.71139): The Drowned City, Krol'dok Stronghold, Alcaz Prison and
+  Blackmaw Hold now show their levels, and Var'Taka, Captain Dreadrise,
+  Nanaya and the Highland Horror have drops.
+- Four more instances in Dungeons: The Drowned City, Krol'dok Stronghold,
+  Alcaz Prison and Blackmaw Hold.
+- Riverglades (Horde): Step One: Rock is now taken after Clugfist's two
+  quests are handed in, as the data now says it must be.
+- Zone level ranges leave out quests far above the rest of the zone, so
+  Mulgore reads 3-10 (it read 3-60) and Westfall 10-18 (it read 10-44).
+- Not checked in game.
+
 ## 0.3.26 (2026-12-02)
 
 ### A Mount Hyjal route for the Horde
