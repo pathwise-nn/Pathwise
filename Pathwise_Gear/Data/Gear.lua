@@ -6,6 +6,10 @@
 -- (THIRD_PARTY.md).
 
 local ADDON, ns = ...
+-- With Pathwise installed (it loads first, an OptionalDep), Best in Slot
+-- reads Pathwise's own data (Base.lua), so this copy is not built.
+local P = _G.Pathwise and _G.Pathwise.Suite
+if P and P.Data then return end
 local G = {}
 ns.GearData = G
 G.SOURCE = "QuestieDB Forever 3544060"

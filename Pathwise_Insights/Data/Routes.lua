@@ -4,6 +4,10 @@
 -- npm run insights:routes after the routes change.
 
 local ADDON, ns = ...
+-- With Pathwise installed (it loads first, an OptionalDep), Pathwise says
+-- where you are and Track.lua stays off (K.Active), so this copy is not built.
+local P = _G.Pathwise and _G.Pathwise.Suite
+if P and P.Guide then return end
 ns.Routes = {
 	{ id = "forever/alliance/02-westfall", title = "Westfall", faction = "Alliance", levels = { 12, 17 }, map = 1436, next = "forever/alliance/03-darkshore", steps = {
 		{ { "a", 109 }, { "a", 36 }, { "a", 151 }, { "a", 64 }, { "a", 184, opt = true }, { "t", 184, opt = true } },
