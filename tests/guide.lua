@@ -1447,7 +1447,7 @@ test("zones at 28 (Undead): a route working in a zone counts, cities and other r
 	eq(by[1441].route.id, "forever/horde/07-ashenvale", "Ashenvale & Thousand Needles works there")
 	eq(by[1442] and by[1442].route and by[1442].route.id, "forever/horde/05-stonetalon-mountains")
 	ok(by[1454] and by[1454].city and not by[1454].route, "Orgrimmar is a city")
-	eq(by[1412] and by[1412].route and by[1412].route.id, "forever/horde/07-ashenvale", "Mulgore: the route that stops there")
+	eq(by[1412], nil, "Mulgore is a starting zone (3-10), not listed at 28")
 	ns.Panels.Open("zones")
 	local texts = stub.texts()
 	ok(contains(texts, "City: the routes stop here for trainers and hand-ins"), "the city note")

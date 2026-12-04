@@ -10,11 +10,13 @@ data, never typed in.
 ## Rebuilding the data
 
 1. Get QuestieDB's Forever sources into `data/sources/questiedb` (not
-   committed). The version Pathwise was built from is commit `e3c3bc4` (2026-11-22), Pathwise Loot's too;
+   committed). The version Pathwise was built from is commit `52c3eea` (2026-12-03), Pathwise Loot's too;
    only these folders are needed: `data/Forever`, `src/corrections/Forever`,
    `src/corrections/enum`, `src/meta`, `support/Forever`.
 2. `npm run data` (that is `lua5.1 tools/data/build.lua`) writes
-   `Pathwise/Data/Data.lua`.
+   `Pathwise/Data/Data.lua`. The commit it names is the source folder's own
+   git checkout; for sources exported with `git archive`, set
+   `PATHWISE_QUESTIEDB_COMMIT` to the commit.
 3. `npm run gear:data` copies what Pathwise Gear's Best in Slot needs into
    `Pathwise_Gear/Data/Gear.lua` (the tests refuse a stale copy).
 4. `npm test`, then check a few quests in game.
@@ -39,7 +41,8 @@ build tables (no file, OS or network access).
   friendliness and up to 12 spawn points per map; per item where it drops.
 - Estimates each zone's level range per side from the levels of the quests
   given there (10th to 90th percentile, repeatable and event quests left
-  out). These are estimates, and the Zones panel says so.
+  out, and quests more than 15 levels above the zone's median: riding
+  quests in the starting zones, dungeon quests given in town). These are estimates, and the Zones panel says so.
 
 ## Dungeons and raids
 
