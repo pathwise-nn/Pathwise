@@ -12,6 +12,11 @@ that version's section.
   with changed prerequisites, 82 with changed givers or finishers, 109 with
   new objectives and 251 with changed race or class limits.
   Pathwise Gear's Best in Slot rebuilt from it.
+- Pathwise Loot rebuilt from it and from Forever's live client build
+  (1.60.1.71139): The Drowned City, Krol'dok Stronghold, Alcaz Prison and
+  Blackmaw Hold now show their levels, and Var'Taka, Captain Dreadrise,
+  Nanaya, the Highland Horror and the Avatar of Hakkar (Essence of Hakkar)
+  have drops.
 - Four more instances in Dungeons: The Drowned City, Krol'dok Stronghold,
   Alcaz Prison and Blackmaw Hold.
 - Riverglades (Horde): Step One: Rock is now taken after Clugfist's two
