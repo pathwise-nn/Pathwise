@@ -24,6 +24,12 @@ that version's section.
   Mulgore reads 3-10 (it read 3-60) and Westfall 10-18 (it read 10-44).
 - Not checked in game.
 
+### Less memory with every Pathwise addon installed
+- With Pathwise installed, Pathwise Gear and Pathwise Insights no longer
+  build their own copies of its data (Gear's Best in Slot data, Insights'
+  copy of the routes): they read Pathwise's, as they already did. About
+  5.8 MB less memory after login. Without Pathwise they work as before.
+
 ## 0.3.26 (2026-12-02)
 
 ### A Mount Hyjal route for the Horde
