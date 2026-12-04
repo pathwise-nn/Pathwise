@@ -49,10 +49,16 @@ local Q = assert(dofile("tools/data/build.lua"), "build.lua returned nothing")
 arg = saved
 local db, NK, IK = Q.db, Q.npcKeys, Q.itemKeys
 
-local commit = "unknown"
-do
-	local p = io.popen('git -C "' .. QDB .. '" rev-parse --short HEAD 2>nul || git -C "' .. QDB .. '" rev-parse --short HEAD 2>/dev/null')
-	if p then commit = (p:read("*l") or "unknown"):gsub("%s", "") p:close() end
+-- The QuestieDB commit, as in build.lua: PATHWISE_QUESTIEDB_COMMIT when set,
+-- else QDB's own git checkout (never the repository QDB merely sits in).
+local commit = os.getenv("PATHWISE_QUESTIEDB_COMMIT") or "unknown"
+if commit == "unknown" then
+	local p = io.popen('git -C "' .. QDB .. '" rev-parse --show-prefix --short HEAD 2>&1')
+	if p then
+		local prefix, head = p:read("*l"), p:read("*l")
+		p:close()
+		if prefix == "" and head and head:match("^%x+$") then commit = head end
+	end
 end
 
 ---------------------------------------------------------------------------

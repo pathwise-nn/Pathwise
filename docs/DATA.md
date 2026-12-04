@@ -10,7 +10,7 @@ data, never typed in.
 ## Rebuilding the data
 
 1. Get QuestieDB's Forever sources into `data/sources/questiedb` (not
-   committed). The version Pathwise was built from is commit `52c3eea` (2026-12-03); Pathwise Loot's is `e3c3bc4`;
+   committed). The version Pathwise was built from is commit `52c3eea` (2026-12-03), Pathwise Loot's too;
    only these folders are needed: `data/Forever`, `src/corrections/Forever`,
    `src/corrections/enum`, `src/meta`, `support/Forever`.
 2. `npm run data` (that is `lua5.1 tools/data/build.lua`) writes
