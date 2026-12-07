@@ -17,6 +17,8 @@
 name: QuestieDB check
 
 on:
+  push: # TEMPORARY: a dry run on this branch; removed before review
+    branches: [claude/questiedb-watch]
   schedule:
     - cron: "17 6 * * 1" # Mondays 06:17 UTC
   workflow_dispatch:
@@ -64,8 +66,8 @@ jobs:
       - name: Rebuild from QuestieDB and open a pull request
         env:
           GH_TOKEN: ${{ secrets.QUESTIEDB_PR_TOKEN || github.token }}
-          QDB_COMMIT: ${{ inputs.commit }}
-          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          QDB_COMMIT: ${{ inputs.commit || (github.event_name == 'push' && '3544060' || '') }}
+          DRY_RUN: ${{ (inputs.dry_run || github.event_name == 'push') && '1' || '' }}
           FORCE: ${{ inputs.force && '1' || '' }}
           SUMMARY: ${{ github.step_summary }}
         run: bash tools/data/questiedb-update.sh
