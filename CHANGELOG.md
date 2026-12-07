@@ -6,6 +6,14 @@ that version's section.
 
 ## Unreleased
 
+### Tier 0.5 (Dungeon Set 2) guide
+- A step-by-step Tier 0.5 guide in the Class tab, one route per class and
+  side (18 routes, levels 58-60): Deliana or Mokvar, Mux in Gadgetzan,
+  Anthion at Stratholme, Falrin in Dire Maul and Bodley in Blackrock
+  Mountain, with your class's own quests, set pieces and summons. Built
+  from QuestieDB's Forever chain (commits 217ea44 and fd62a02).
+- Not yet walked in game.
+
 ### A Mount Hyjal route for the Alliance
 - New leveling route, Mount Hyjal (Alliance, levels 56-59), in the Routes
   list. It shares the Horde route's hubs and order, with the Alliance's own
