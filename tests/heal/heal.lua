@@ -365,3 +365,48 @@ test("look: the question and the options window are rounded; the healing frames 
 	c.pwPin.scripts.OnClick(c.pwPin)
 	eq(ns.Get("config.locked"), true, "pinned in its own settings")
 end)
+
+test("healing: a role icon top left: the game's role, a main tank, or a class's only role", function()
+	local roles, avail, raidRole = {}, {}, {}
+	local stub, ns = fresh(function(s)
+		priest(s)
+		s.units.party1 = { name = "Brakk", class = "WARRIOR", player = true, health = 900, max = 1000 }
+		s.units.party2 = { name = "Ilyra", class = "MAGE", player = true, health = 900, max = 1000 }
+		s.units.party3 = { name = "Fern", class = "DRUID", player = true, health = 900, max = 1000 }
+	end)
+	_G.UnitGroupRolesAssigned = function(u) return roles[u] or "NONE" end
+	_G.UnitGetAvailableRoles = function(u) local a = avail[u] or { true, true, true } return a[1], a[2], a[3] end
+	_G.UnitInRaid = function(u) return raidRole[u] and 1 or nil end
+	_G.GetRaidRosterInfo = function() return "x", 0, 1, 60, "Warrior", "WARRIOR", "", true, false, "MAINTANK" end
+	ns.Set("heal.enabled", true)
+	local function shown(unit)
+		local b = CreateFrame("Button")
+		ns.Heal.NewButton(b)
+		b.role.SetAtlas = function(self, a) self.atlas = a end
+		ns.Heal.SetUnit(b, unit)
+		return b.role.shown and b.role.atlas or nil, b
+	end
+	roles.party1 = "TANK"
+	local atlas, b = shown("party1")
+	eq(atlas, "UI-LFG-RoleIcon-Tank-Micro-GroupFinder", "the role the game has")
+	eq(b.role.points[1] and b.role.points[1][1], "TOPLEFT")
+	avail.party2 = { false, false, true }
+	eq(shown("party2"), "UI-LFG-RoleIcon-DPS-Micro-GroupFinder", "a mage only deals damage")
+	eq(shown("party3"), nil, "a druid with no role set: none")
+	raidRole.party3 = true
+	eq(shown("party3"), "UI-LFG-RoleIcon-Tank-Micro-GroupFinder", "a raid's main tank")
+	raidRole.party3 = nil
+	roles.party3 = "HEALER"
+	local _, druid = shown("party3")
+	eq(druid.role.atlas, "UI-LFG-RoleIcon-Healer-Micro-GroupFinder")
+	-- In a fight the game hides it: the last one read stays.
+	_G.UnitGroupRolesAssigned = function() return stub.Secret("HEALER") end
+	ns.Heal.Update(druid)
+	ok(druid.role.shown, "kept in a fight")
+	eq(druid.role.atlas, "UI-LFG-RoleIcon-Healer-Micro-GroupFinder")
+	-- Off.
+	ns.Set("heal.role", false)
+	ns.Heal.Update(druid)
+	ok(not druid.role.shown, "turned off")
+	_G.UnitGroupRolesAssigned, _G.UnitGetAvailableRoles, _G.UnitInRaid, _G.GetRaidRosterInfo = nil, nil, nil, nil
+end)

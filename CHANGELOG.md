@@ -6,6 +6,14 @@ that version's section.
 
 ## Unreleased
 
+### Pathwise Heal: role icons
+- Each healing frame shows the person's role in its top left: a small tank,
+  healer or damage icon. It's the role the game has for them (the group
+  finder or a role check), a raid's main tank, or the only role their class
+  can take (a mage deals damage). A druid, paladin, shaman or warrior with
+  no role set shows none. On by default; /pwheal > Healing > Role turns it
+  off. Not yet checked in game.
+
 ## 0.3.27 (2026-12-07)
 
 ### Tier 0.5 (Dungeon Set 2) guide

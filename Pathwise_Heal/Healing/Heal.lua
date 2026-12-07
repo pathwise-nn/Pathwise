@@ -42,6 +42,7 @@ ns.Defaults("heal", {
 	dispel = true, -- the frame's edge takes the color of a debuff you can remove
 	range = true, rangeAlpha = 0.4,
 	aggro = true,
+	role = true, -- a tank, healer or damage icon, top left
 	mana = true,
 	hideGame = true, -- the game's own party and raid frames
 	hideParty = false, -- Pathwise UI's party unit frames while these are on (when it is installed): both show by default
@@ -216,6 +217,10 @@ function H.NewButton(b)
 	b.name:SetJustifyV("MIDDLE")
 	b.name:SetWordWrap(false)
 	T.BarText(b.name, "meta")
+	b.role = over:CreateTexture(nil, "OVERLAY")
+	b.role:SetSize(12, 12)
+	b.role:SetPoint("TOPLEFT", 2, -2)
+	b.role:Hide()
 	b.value = T.Text(over, "small", "text2")
 	b.value:SetPoint("CENTER", 0, -8)
 	b.value:SetJustifyH("CENTER")
@@ -352,6 +357,43 @@ function H.Range(b, unit)
 	if not pcall(b.SetAlpha, b, a) then b:SetAlpha(1) end
 end
 
+-- Their role: the one the game has for them (the group finder, a role
+-- check), a raid's main tank, or the only one their class can take (a mage
+-- deals damage). Else nil: a druid with no role set shows none. In a fight
+-- the game may hide it (secret): the last one we read is kept, as roles
+-- don't change mid-fight.
+-- UnitGroupRolesAssigned, GetRaidRosterInfo and UnitGetAvailableRoles as
+-- Forever's UnitFrameUtil.lua and UnitRoleDocumentation.lua use them.
+local ROLES = { TANK = true, HEALER = true, DAMAGER = true }
+local lastRole = {}
+function H.Role(unit)
+	local assigned = call(UnitGroupRolesAssigned, unit)
+	if isSecret(assigned) then return lastRole[unit] end
+	local role = ROLES[assigned] and assigned or nil
+	if not role and GetRaidRosterInfo then
+		local raid = readable(call(UnitInRaid, unit))
+		if type(raid) == "number" then
+			local ok, _, _, _, _, _, _, _, _, _, raidRole = pcall(GetRaidRosterInfo, raid)
+			if ok and readable(raidRole) == "MAINTANK" then role = "TANK" end
+		end
+	end
+	if not role and UnitGetAvailableRoles then
+		local tank, healer, dps = call(UnitGetAvailableRoles, unit)
+		tank, healer, dps = readable(tank), readable(healer), readable(dps)
+		if dps == true and tank == false and healer == false then role = "DAMAGER"
+		elseif healer == true and tank == false and dps == false then role = "HEALER"
+		elseif tank == true and healer == false and dps == false then role = "TANK" end
+	end
+	lastRole[unit] = role
+	return role
+end
+-- The game's small role icons (Forever's TextureUtil.lua, MicroLFGRoleIcons).
+H.ROLE_ATLAS = {
+	TANK = "UI-LFG-RoleIcon-Tank-Micro-GroupFinder",
+	HEALER = "UI-LFG-RoleIcon-Healer-Micro-GroupFinder",
+	DAMAGER = "UI-LFG-RoleIcon-DPS-Micro-GroupFinder",
+}
+
 function H.Update(b)
 	local unit = b.pwUnit
 	if not unit or not b.health then return end
@@ -397,6 +439,10 @@ function H.Update(b)
 	b.target:SetShown(true)
 	local ta = choose(call(UnitIsUnit, unit, "target"), 1, 0, 0)
 	for _, e in ipairs(b.target.edges) do if not pcall(e.SetAlpha, e, ta) then e:SetAlpha(0) end end
+	-- Role, top left.
+	local role = ns.Get("heal.role") and H.Role(unit)
+	if role then b.role:SetAtlas(H.ROLE_ATLAS[role]) end
+	b.role:SetShown(role and true or false)
 	H.Range(b, unit)
 	H.Auras(b, unit)
 end
@@ -559,6 +605,7 @@ for _, ev in ipairs(UNIT_EVENTS) do
 end
 ns.RegisterEvent("PLAYER_TARGET_CHANGED", function() if ns.Get("heal.enabled") then H.UpdateAll() end end)
 ns.RegisterEvent("GROUP_ROSTER_UPDATE", function() if ns.Get("heal.enabled") then H.UpdateAll() end end)
+ns.RegisterEvent("ROLE_CHANGED_INFORM", function() if ns.Get("heal.enabled") then H.UpdateAll() end end)
 ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
 	fighting = false -- (set by Auras.lua at PLAYER_REGEN_DISABLED)
 	if H.pending then H.pending = false if anchor or ns.Get("heal.enabled") then H.Layout() end end
