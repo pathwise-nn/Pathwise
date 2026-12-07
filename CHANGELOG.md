@@ -6,6 +6,21 @@ that version's section.
 
 ## Unreleased
 
+### A Mount Hyjal route for the Alliance
+- New leveling route, Mount Hyjal (Alliance, levels 56-59), in the Routes
+  list. It shares the Horde route's hubs and order, with the Alliance's own
+  quests in their place: Sefira Everbright's post in Elderwild, Fenwick
+  Togglespring by Barkskin Burrow, and Johun "Punchy" Dillas at Dae'gun.
+  About 120 quests.
+- One trip each to Everlook and to Moonglade. Letters from Felwood,
+  Un'Goro, Azshara, the Blasted Lands and the Western Plaguelands are handed
+  in on the way if you carry them. Belle's Ring and A Shaw Deal end in
+  Goldshire and Stormwind, the next time you are there.
+- Pathwise's own route: every quest, giver and place is from the quest
+  data. It isn't in the 1-60 chain yet: pick it from Routes.
+- Pathwise Insights times it too, for players without Pathwise.
+- Not yet walked in game from start to end.
+
 ### Bug reports with what's needed to fix them
 - `/pathwise report`, the flag on the guide, and the new **Report a problem**
   in Settings open the report. It now also has the game build and language,
