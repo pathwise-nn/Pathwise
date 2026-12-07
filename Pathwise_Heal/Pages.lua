@@ -24,6 +24,7 @@ C.CATEGORIES = {
 				"By health: green, turning yellow then red as it drops." },
 			{ "choice", "Health text", "heal.text", { key = "htxt", { "Missing", "deficit" }, { "Percent", "percent" }, { "None", "none" } },
 				"Missing: how much they need (-1.2k), blank when full." },
+			{ "toggle", "Role", "heal.role", "A small tank, healer or damage icon in the top left: the role the game has for them (the group finder or a role check), a raid's main tank, or the one role their class can take. Someone whose class can take more than one, with no role set, shows none." },
 			{ "toggle", "Heals on the way", "heal.incoming", "A lighter bar past their health: heals being cast on them." },
 			{ "heading", "Buffs and debuffs" },
 			{ "text", "Forever hides auras from addons in a fight, so in a fight the game draws both rows in the same places itself, with its own countdown.", "muted" },

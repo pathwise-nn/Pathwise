@@ -30,6 +30,8 @@ or its minimap button.
 - Spells fill in as you learn them: talents like Penance, Swiftmend or Holy
   Shock appear once you have them, and a better heal replaces a lower one as
   you level. A click you set yourself is never changed.
+- Role icons in the top left (tank, healer, damage): the role the game has
+  for them, a raid's main tank, or the only role their class can take.
 - Heals on the way, what each person is missing (or their percent), aggro,
   mana, and fading out of range.
 - A buff row (top right): your HoTs first, with the time left in its last
