@@ -70,6 +70,7 @@ end)
 -- are printed once each so the player can report them.
 local seenErrors = {}
 function ns.Error(where, err)
+	if ns.Report then pcall(ns.Report.Record, ADDON, where, err) end -- for the bug report (Core/Report.lua)
 	local key = tostring(where) .. tostring(err)
 	if seenErrors[key] then return end
 	seenErrors[key] = true
