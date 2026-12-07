@@ -10,6 +10,7 @@
 ## X-License: GPL-3.0-only
 
 Core\Init.lua
+Core\Report.lua
 Core\Locale.lua
 Locales\ruRU.lua
 Locales\ruRU-routes.lua

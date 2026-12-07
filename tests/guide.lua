@@ -75,12 +75,12 @@ end)
 -- The converted routes
 ---------------------------------------------------------------------------
 
-test("routes: every route loads (57 converted leveling and our Riverglades and Mount Hyjal, 66 class and our 18 Tier 0.5, 12 professions)", function()
+test("routes: every route loads (57 converted leveling and our Riverglades and two Mount Hyjal, 66 class and our 18 Tier 0.5, 12 professions)", function()
 	local stub, ns = fresh()
 	for _, m in ipairs(stub.printed) do ok(not m:find("error"), m) end
 	local count = {}
 	for _, r in ipairs(ns.Engine.Routes()) do count[r.category] = (count[r.category] or 0) + 1 end
-	eq(count.Leveling, 59)
+	eq(count.Leveling, 60)
 	eq(count.Class, 84)
 	eq(count.Professions, 12)
 	for _, r in ipairs(ns.Engine.Routes()) do
@@ -103,7 +103,10 @@ test("Riverglades: our own Horde route, every quest in the data, every place on 
 				quests = quests + 1
 				local q = ns.Quests.Get(goal[2])
 				ok(q, "in the data: " .. goal[2])
-				ok(q and (q[4] == 0 or q[4] == 8589934770), "for the Horde: " .. goal[2])
+				-- Any race, or Horde races only (QuestieDB may narrow a quest to some of them).
+				local alliance = false
+				for _, bit in ipairs({ 1, 4, 8, 64, 4294967296 }) do if q and ns.Quests.HasBit(q[4], bit) then alliance = true end end
+				ok(q and (q[4] == 0 or not alliance), "for the Horde: " .. goal[2])
 			end
 			if goal.at then eq(goal.at[1], 2548, "in the Riverglades: " .. goal[2]) end
 		end
@@ -127,7 +130,10 @@ test("Mount Hyjal: our own Horde route, every quest in the data and for the Hord
 				quests = quests + 1
 				local q = ns.Quests.Get(goal[2])
 				ok(q, "in the data: " .. goal[2])
-				ok(q and (q[4] == 0 or q[4] == 8589934770), "for the Horde: " .. goal[2])
+				-- Any race, or Horde races only (QuestieDB may narrow a quest to some of them).
+				local alliance = false
+				for _, bit in ipairs({ 1, 4, 8, 64, 4294967296 }) do if q and ns.Quests.HasBit(q[4], bit) then alliance = true end end
+				ok(q and (q[4] == 0 or not alliance), "for the Horde: " .. goal[2])
 				if goal[1] == "accept" then taken[goal[2]] = true end
 				if goal[1] == "turnin" and not from[goal[2]] then ok(taken[goal[2]], "taken before it is handed in: " .. goal[2]) end
 				if goal[1] == "turnin" and from[goal[2]] then ok(goal.optional, "a hand-in from elsewhere is optional: " .. goal[2]) end
@@ -234,6 +240,33 @@ test("Tier 0.5: a class sees only its own route", function()
 	eq(list[1], "pathwise/dungeon-set-2/alliance/shaman")
 	list = ids({ class = "PALADIN", faction = "Horde", race = "Tauren", level = 60 })
 	eq(list[1], "pathwise/dungeon-set-2/horde/paladin")
+end)
+
+test("Mount Hyjal: our own Alliance route, every quest in the data and for the Alliance, every quest taken before it is handed in", function()
+	local _, ns = fresh()
+	local route = ns.Engine.routes["pathwise/alliance/mount-hyjal"]
+	ok(route, "registered")
+	eq(route.faction, "Alliance")
+	eq(route.map, 2482)
+	local quests, taken = 0, {}
+	-- Hand-ins from other zones' quests, taken before you arrive (all optional).
+	local from = { [92842] = true, [91952] = true, [91882] = true, [91877] = true, [92020] = true }
+	for _, step in ipairs(route.steps) do
+		ok(step.title, "every step has a title")
+		for _, goal in ipairs(step) do
+			if goal[1] == "accept" or goal[1] == "complete" or goal[1] == "turnin" then
+				quests = quests + 1
+				local q = ns.Quests.Get(goal[2])
+				ok(q, "in the data: " .. goal[2])
+				ok(q and (q[4] == 0 or q[4] % 256 == 77), "for the Alliance: " .. goal[2])
+				if goal[1] == "accept" then taken[goal[2]] = true end
+				if goal[1] == "turnin" and not from[goal[2]] then ok(taken[goal[2]], "taken before it is handed in: " .. goal[2]) end
+				if goal[1] == "turnin" and from[goal[2]] then ok(goal.optional, "a hand-in from elsewhere is optional: " .. goal[2]) end
+			end
+			if goal.at then ok(goal.at[1] == 2482 or goal.at[1] == 1452, "on Hyjal or in Everlook: " .. goal[2]) end
+		end
+	end
+	ok(quests > 200, "goals: " .. quests)
 end)
 
 -- Pathwise's own route fixes (tools/port/fixes.lua), as written into the routes.
@@ -1544,7 +1577,7 @@ test("zones at 28 (Undead): a route working in a zone counts, cities and other r
 	eq(by[1441].route.id, "forever/horde/07-ashenvale", "Ashenvale & Thousand Needles works there")
 	eq(by[1442] and by[1442].route and by[1442].route.id, "forever/horde/05-stonetalon-mountains")
 	ok(by[1454] and by[1454].city and not by[1454].route, "Orgrimmar is a city")
-	eq(by[1412] and by[1412].route and by[1412].route.id, "forever/horde/07-ashenvale", "Mulgore: the route that stops there")
+	eq(by[1412], nil, "Mulgore is a starting zone (3-10), not listed at 28")
 	ns.Panels.Open("zones")
 	local texts = stub.texts()
 	ok(contains(texts, "City: the routes stop here for trainers and hand-ins"), "the city note")

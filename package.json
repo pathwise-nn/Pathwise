@@ -31,6 +31,7 @@
     "insights": "lua5.1 tools/insights/import.lua",
     "locales": "lua5.1 tools/locales/build.lua",
     "insights:routes": "lua5.1 tools/insights/routes.lua",
-    "preview": "python3 tools/preview/preview.py && node tools/preview/shot.js"
+    "preview": "python3 tools/preview/preview.py && node tools/preview/shot.js",
+    "bench": "lua5.1 tools/bench/guide.lua"
   }
 }

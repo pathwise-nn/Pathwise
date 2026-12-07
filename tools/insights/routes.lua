@@ -64,6 +64,10 @@ local lines = {
 	"-- npm run insights:routes after the routes change.",
 	"",
 	"local ADDON, ns = ...",
+	"-- With Pathwise installed (it loads first, an OptionalDep), Pathwise says",
+	"-- where you are and Track.lua stays off (K.Active), so this copy is not built.",
+	"local P = _G.Pathwise and _G.Pathwise.Suite",
+	"if P and P.Guide then return end",
 	"ns.Routes = {",
 }
 for _, r in ipairs(routes) do

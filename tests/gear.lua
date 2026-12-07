@@ -136,6 +136,15 @@ test("gear best: the best per slot for my level, and where it comes from", funct
 	eq(B.IsBest(103), nil, "plate: never for a mage")
 end)
 
+test("gear best: beside Pathwise, Gear's own copy of the data is not built; Pathwise's is read", function()
+	local stub, ns, g = gear()
+	withGear(stub)
+	eq(g.GearData, nil, "no copy beside Pathwise")
+	eq(g.S.Data, ns.Data, "Pathwise's data")
+	ok(g.Best.Available(), "Best in Slot works")
+	ok(#g.Best.List() > 0, "and lists gear")
+end)
+
 test("gear best: items the game has not loaded are asked for", function()
 	local stub, ns, g = gear()
 	withGear(stub)
