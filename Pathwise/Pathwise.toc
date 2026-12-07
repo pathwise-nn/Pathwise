@@ -50,6 +50,7 @@ Routes\Leveling.lua
 Routes\Riverglades.lua
 Routes\Hyjal.lua
 Routes\Class.lua
+Routes\DungeonSet2.lua
 Routes\Professions.lua
 Routes\Other.lua
 Professions\Professions.lua
