@@ -19,6 +19,31 @@ that version's section.
   passes every error on to the handler before it, and with BugSack it
   listens to BugGrabber instead.
 
+### Newer quest data
+- Quest data from QuestieDB's latest Forever data (commit 3544060,
+  2026-12-06): 27 more quests, 93 more NPCs and 39 more objects; 95 quests
+  with changed prerequisites, 82 with changed givers or finishers, 109 with
+  new objectives and 251 with changed race or class limits.
+  Pathwise Gear's Best in Slot rebuilt from it.
+- Pathwise Loot rebuilt from it and from Forever's live client build
+  (1.60.1.71139): The Drowned City, Krol'dok Stronghold, Alcaz Prison and
+  Blackmaw Hold now show their levels, and Var'Taka, Captain Dreadrise,
+  Nanaya, the Highland Horror and the Avatar of Hakkar (Essence of Hakkar)
+  have drops.
+- Four more instances in Dungeons: The Drowned City, Krol'dok Stronghold,
+  Alcaz Prison and Blackmaw Hold.
+- Riverglades (Horde): Step One: Rock is now taken after Clugfist's two
+  quests are handed in, as the data now says it must be.
+- Zone level ranges leave out quests far above the rest of the zone, so
+  Mulgore reads 3-10 (it read 3-60) and Westfall 10-18 (it read 10-44).
+- Not checked in game.
+
+### Less memory with every Pathwise addon installed
+- With Pathwise installed, Pathwise Gear and Pathwise Insights no longer
+  build their own copies of its data (Gear's Best in Slot data, Insights'
+  copy of the routes): they read Pathwise's, as they already did. About
+  5.8 MB less memory after login. Without Pathwise they work as before.
+
 ## 0.3.26 (2026-12-02)
 
 ### A Mount Hyjal route for the Horde

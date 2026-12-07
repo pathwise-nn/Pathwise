@@ -2,8 +2,8 @@
 -- change the generator or its sources and rebuild.
 --
 -- Instances, bosses and items: Forever's client tables Map, Difficulty,
--- DungeonEncounter, ItemSparse and Item (build 1.60.1.71037, via wago.tools; (c) Blizzard Entertainment).
--- Who drops what: QuestieDB's Forever data (commit e3c3bc4), by the Questie team
+-- DungeonEncounter, ItemSparse and Item (build 1.60.1.71139, via wago.tools; (c) Blizzard Entertainment).
+-- Who drops what: QuestieDB's Forever data (commit 3544060), by the Questie team
 -- and contributors, used under GPL-3.0 (THIRD_PARTY.md). It has no drop chances.
 -- Also: 0 drops players saw in game and sent in (tools/data/reported-drops.lua).
 -- Nothing here comes from AtlasLoot or Wowhead.
@@ -22,8 +22,8 @@ local ADDON, ns = ...
 local D = {}
 ns.LootData = D
 
-D.BUILD = "1.60.1.71037"
-D.QUESTIEDB = "e3c3bc4"
+D.BUILD = "1.60.1.71139"
+D.QUESTIEDB = "3544060"
 
 D.INSTANCES = {
 	{ 389, "Ragefire Chasm", false, 10, { 13, 16 }, {2732,2733,2734,2735} },
@@ -41,21 +41,21 @@ D.INSTANCES = {
 	{ 2959, "City of Dalaran", false, 0, { 33, 33 }, {3298,3299,3300,3301,3302,3310,3311,3312,3303} },
 	{ 129, "Razorfen Downs", false, 10, { 35, 40 }, {2780,2781,2782,2783,2784,2785} },
 	{ 70, "Uldaman", false, 10, { 37, 45 }, {547,548,549,1887,551,552,553,554} },
+	{ 2970, "The Drowned City", false, 0, { 38, 40 }, {3474,3475,3476,3478,3511,3479} },
+	{ 3039, "Krol'dok Stronghold", false, 0, { 41, 45 }, {3450,3452,3453,3449,3451} },
 	{ 349, "Maraudon", false, 10, { 43, 50 }, {422,423,427,424,425,426,428,429} },
 	{ 209, "Zul'Farrak", false, 10, { 43, 47 }, {593,594,595,596,597,598,599,600} },
 	{ 109, "Sunken Temple", false, 20, { 47, 53 }, {492,488,486,2953,487,2954,490,2957,491,493,2814} },
 	{ 230, "Blackrock Depths", false, 5, { 50, 57 }, {227,228,229,230,231,232,233,234,235,236,237,238,239,240,241,2791,242,243,244,2789,2790} },
+	{ 2994, "Alcaz Prison", false, 0, { 53, 53 }, {3403,3410,3418,3415,3409} },
+	{ 2974, "Blackmaw Hold", false, 0, { 55, 57 }, {3315,3316,3327,3322,3334,3323,3336} },
 	{ 229, "Blackrock Spire", false, 10, { 55, 60 }, {267,268,269,270,271,272,274,273,275,3062,3063,3068,3069,3070} },
 	{ 429, "Dire Maul", false, 5, { 56, 60 }, {343,344,345,2792,346,350,347,348,349,361,362,363,364,365,366,367,368,2793,2794} },
 	{ 329, "Stratholme", false, 5, { 56, 61 }, {473,474,476,475,477,478,472,479,480,481,482,483,484,2795,2796,2797,2798,2799,2800} },
 	{ 289, "Scholomance", false, 5, { 58, 61 }, {2805,2804,2811,2809,2813,3055,2810,2803,2802,2808,2812,2807,2806,2801} },
 	{ 2921, "Naxxramas", false, 0, { 60, 61 }, {3296} },
-	{ 2994, "Alcaz Prison", false, 0, nil, {3403,3410,3418,3415,3409} },
-	{ 2974, "Blackmaw Hold", false, 0, nil, {3315,3316,3327,3322,3334,3323,3336} },
 	{ 2784, "Demon Fall Canyon", false, 5, nil, {3023,3028,3029,3030,3024,3031,3080} },
 	{ 2875, "Karazhan Crypts", false, 0, nil, {3141,3146,3144,3145,3143,3152,3168,3169,3170,3171,3172} },
-	{ 3039, "Krol'dok Stronghold", false, 0, nil, {3450,3452,3453,3449,3451} },
-	{ 2970, "The Drowned City", false, 0, nil, {3474,3475,3476,3478,3511,3479} },
 	{ 2720, "The Searing Basin", false, 0, nil, {3025} },
 	{ 3001, "The Shaper's Terrace", false, 0, nil, {3498,3499,3500,3501,3507,3503,3504,3597,3505,3600,3502} },
 	{ 531, "Ahn'Qiraj Temple", true, 40, { 60, 62 }, {709,710,711,712,713,714,715,716,717} },
@@ -107,7 +107,7 @@ D.ENCOUNTERS = {
 	[347] = { "Illyanna Ravenoak", 429, 0, {11488}, {22206,18347,18349,18383,18386} },
 	[348] = { "Magister Kalendris", 429, 0, {11487}, {22309,227912,18350,18351,18371,18374,18397} },
 	[349] = { "Immol'thar", 429, 0, {11496}, {285949,18370,18372,18377,18379,18381,18384,18385,18389,18391,18394,282712} },
-	[350] = { "Tendris Warpwood", 429, 0, {11489}, {273120,235787,18352,18353,18390,18393,256037} },
+	[350] = { "Tendris Warpwood", 429, 0, {11489}, {273120,235787,18352,18353,18390,18393} },
 	[361] = { "Prince Tortheldrin", 429, 0, {11486}, {272021,18373,18375,18376,18378,18380,18382,18388,18392,18395,18396,21525} },
 	[362] = { "Guard Mol'dar", 429, 0, {14326}, {18250,18268,245675} },
 	[363] = { "Stomper Kreeg", 429, 0, {14322}, {4595,18425} },
@@ -148,7 +148,7 @@ D.ENCOUNTERS = {
 	[488] = { "Jammal'an the Prophet", 109, 0, {5710}, {273119,6212,10110,10806,10807,10808} },
 	[490] = { "Morphaz", 109, 0, {5719}, {20019,20022,20025,20085} },
 	[491] = { "Hazzas", 109, 0, {5722}, {} },
-	[492] = { "Avatar of Hakkar", 109, 0, {8443}, {} },
+	[492] = { "Avatar of Hakkar", 109, 0, {8443}, {10663} },
 	[493] = { "Shade of Eranikus", 109, 0, {5709}, {272026,10110,10167,10454} },
 	[547] = { "Revelosh", 70, 0, {6910}, {7741,9387,9388,9389,9390} },
 	[548] = { "The Lost Dwarves", 70, 0, {}, {} },
@@ -389,8 +389,8 @@ D.ENCOUNTERS = {
 	[3452] = { "Twilight Commander Zarmok", 3039, 0, {258972}, {267091,267234,274998,274999,275000} },
 	[3453] = { "Handler Ashka", 3039, 0, {}, {} },
 	[3474] = { "Zul'Alai", 2970, 0, {}, {} },
-	[3475] = { "Var'Taka", 2970, 0, {}, {} },
-	[3476] = { "Captain Dreadrise", 2970, 0, {}, {} },
+	[3475] = { "Var'Taka", 2970, 0, {258924}, {271718,274601,274602,274613} },
+	[3476] = { "Captain Dreadrise", 2970, 0, {260042}, {271718,274603,274604,274605} },
 	[3478] = { "Deathless Guardians", 2970, 0, {}, {} },
 	[3479] = { "Min'loth the Serpent", 2970, 0, {}, {} },
 	[3480] = { "Saltspine", 2998, 0, {260322}, {273022,273023,273024} },
@@ -404,7 +404,7 @@ D.ENCOUNTERS = {
 	[3499] = { "Ravasaur Hunters", 3001, 0, {}, {} },
 	[3500] = { "Thunderhoof", 3001, 0, {261812}, {280018,280019,280020} },
 	[3501] = { "Venomridge", 3001, 0, {261813}, {280015,280016,280017} },
-	[3502] = { "Nanaya", 3001, 0, {261809}, {273116,273128,280023,280024,280025} },
+	[3502] = { "Nanaya", 3001, 0, {261809}, {272028,273116,273128,280023,280024,280025} },
 	[3503] = { "Cinder", 3001, 0, {261974}, {280028,280029} },
 	[3504] = { "King Op", 3001, 0, {261993}, {280026,280027} },
 	[3505] = { "Bolt", 3001, 0, {262081}, {280031,280032} },
@@ -412,7 +412,7 @@ D.ENCOUNTERS = {
 	[3511] = { "Primeval Elemental", 2970, 0, {}, {} },
 	[3597] = { "Snowtalon", 3001, 0, {262297}, {280026,280027} },
 	[3600] = { "Vitrix", 3001, 0, {272561}, {280026,280027,280028,280029,280031,280032} },
-	[3644] = { "Highland Horror", 2998, 0, {}, {} },
+	[3644] = { "Highland Horror", 2998, 0, {260808}, {270180} },
 	[3676] = { "Miner Johnson", 36, 0, {3586}, {5443,5444,6581} },
 }
 
@@ -910,6 +910,7 @@ D.ITEMS = {
 	[10454] = { "Essence of Eranikus", 0, 48, 48, 0, 12, 0 },
 	[10660] = { "First Mosh'aru Tablet", 1, 1, 0, 0, 12, 0 },
 	[10661] = { "Second Mosh'aru Tablet", 1, 1, 0, 0, 12, 0 },
+	[10663] = { "Essence of Hakkar", 1, 1, 0, 0, 0, 8 },
 	[10758] = { "X'caliboar", 0, 42, 37, 17, 2, 8 },
 	[10760] = { "Swine Fists", 0, 42, 37, 10, 4, 2 },
 	[10761] = { "Coldrage Dagger", 0, 43, 38, 13, 2, 15 },
@@ -1885,11 +1886,11 @@ D.ITEMS = {
 	[252823] = { "Pattern: Totemic Leather Leggings", 3, 30, 0, 0, 9, 1 },
 	[252824] = { "Pattern: Stormrider's Leather Kilt", 3, 30, 0, 0, 9, 1 },
 	[252825] = { "Pattern: Wisdom's Leather Leggings", 3, 30, 0, 0, 9, 1 },
-	[256037] = { "Grass Clippings", 0, 9, 0, 0, 15, 0 },
 	[263992] = { "Overseer's Keyring", 1, 1, 0, 0, 13, 0 },
 	[267091] = { "Cultist Ear", 1, 1, 0, 0, 12, 0 },
 	[267104] = { "Tome of Twilight", 1, 1, 0, 0, 12, 0 },
 	[267234] = { "Twilight Bangle", 1, 1, 0, 0, 12, 0 },
+	[270180] = { "Horrible Rootcore", 1, 25, 0, 0, 12, 0 },
 	[270227] = { "Ephemeral Choker", 0, 18, 13, 2, 4, 0 },
 	[270228] = { "Golemheart Stave", 0, 18, 13, 17, 2, 10 },
 	[270229] = { "Treads of the Protector Golem", 0, 18, 13, 8, 4, 3 },
@@ -1917,6 +1918,7 @@ D.ITEMS = {
 	[271216] = { "Scepter of the Abandoned", 0, 22, 17, 21, 2, 4 },
 	[271217] = { "Corpse Chopper", 0, 21, 16, 17, 2, 1 },
 	[271218] = { "Vileblood Scimitar", 0, 22, 17, 13, 2, 7 },
+	[271718] = { "Linken's Boots of Iron", 0, 38, 33, 8, 4, 3 },
 	[272017] = { "Nefarion's Remit", 3, 60, 0, 0, 12, 0 },
 	[272018] = { "Overseer's License", 3, 60, 0, 0, 12, 0 },
 	[272019] = { "Bronzebeard Wedding Contract", 3, 60, 0, 0, 12, 0 },
@@ -1928,6 +1930,7 @@ D.ITEMS = {
 	[272025] = { "Dathrohan's Correspondence", 3, 60, 0, 0, 12, 0 },
 	[272026] = { "Ysera's Tear", 3, 60, 0, 0, 12, 0 },
 	[272027] = { "Mark of Xavius", 3, 60, 0, 0, 12, 0 },
+	[272028] = { "Freya's Sigil", 3, 60, 0, 0, 12, 0 },
 	[272996] = { "Trogg Scepter", 0, 18, 13, 21, 2, 4 },
 	[272998] = { "Bone Knuckles", 0, 18, 13, 21, 2, 13 },
 	[272999] = { "Barbaric Crossbow", 0, 18, 13, 26, 2, 18 },
@@ -2055,6 +2058,12 @@ D.ITEMS = {
 	[274463] = { "Tattered Note", 1, 30, 30, 0, 12, 0, 64 },
 	[274484] = { "Axe of Inevitable Ruin", 0, 42, 37, 17, 2, 1 },
 	[274485] = { "Axe of Lingering Dread", 0, 44, 39, 17, 2, 1 },
+	[274601] = { "Harpoon of Command", 0, 40, 35, 17, 2, 6 },
+	[274602] = { "Brinebelly Leggings", 0, 40, 35, 7, 4, 2 },
+	[274603] = { "Dreadfrost Saber", 0, 40, 35, 21, 2, 7 },
+	[274604] = { "Frosty Blunderbuss", 0, 40, 35, 26, 2, 3 },
+	[274605] = { "Briny Sash", 0, 40, 35, 6, 4, 1 },
+	[274613] = { "Priestess Cloak", 0, 40, 35, 16, 4, 1 },
 	[274638] = { "Sandfury Pauldrons", 0, 47, 42, 3, 4, 3 },
 	[274639] = { "Sacrificial Chain Vest", 0, 47, 42, 5, 4, 3 },
 	[274641] = { "Theka's Last Breath", 0, 47, 42, 12, 4, 0 },
