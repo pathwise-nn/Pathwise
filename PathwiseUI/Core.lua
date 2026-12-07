@@ -45,6 +45,9 @@ end
 
 local seen = {}
 function ns.Error(where, err)
+	-- Kept for Pathwise's bug report (/pw report), when Pathwise is installed.
+	local api = rawget(_G, "Pathwise")
+	if type(api) == "table" and type(api.RecordError) == "function" then pcall(api.RecordError, ADDON, where, err) end
 	local key = tostring(where) .. tostring(err)
 	if seen[key] then return end
 	seen[key] = true

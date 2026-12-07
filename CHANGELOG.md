@@ -6,6 +6,19 @@ that version's section.
 
 ## Unreleased
 
+### Bug reports with what's needed to fix them
+- `/pathwise report`, the flag on the guide, and the new **Report a problem**
+  in Settings open the report. It now also has the game build and language,
+  the other Pathwise addons and their versions, the zone, and the last few
+  Lua errors from Pathwise addons, newest first, with how often each came.
+- A "What happened?" box: what you type goes into the report's last line.
+  The report is selected as it opens, so Ctrl+C copies it at once.
+- No account, realm or character name goes in; one in an error message is
+  blanked.
+- Errors are read without taking over the game's error handler: Pathwise
+  passes every error on to the handler before it, and with BugSack it
+  listens to BugGrabber instead.
+
 ## 0.3.26 (2026-12-02)
 
 ### A Mount Hyjal route for the Horde
