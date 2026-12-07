@@ -6,6 +6,8 @@ that version's section.
 
 ## Unreleased
 
+## 0.3.28 (2026-12-07)
+
 ### Pathwise Heal: role icons
 - Each healing frame shows the person's role in its top left: a small tank,
   healer or damage icon. It's the role the game has for them (the group
