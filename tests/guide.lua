@@ -75,12 +75,12 @@ end)
 -- The converted routes
 ---------------------------------------------------------------------------
 
-test("routes: every route loads (57 converted leveling and our Riverglades and Mount Hyjal, 66 class, 12 professions)", function()
+test("routes: every route loads (57 converted leveling and our Riverglades and two Mount Hyjal, 66 class, 12 professions)", function()
 	local stub, ns = fresh()
 	for _, m in ipairs(stub.printed) do ok(not m:find("error"), m) end
 	local count = {}
 	for _, r in ipairs(ns.Engine.Routes()) do count[r.category] = (count[r.category] or 0) + 1 end
-	eq(count.Leveling, 59)
+	eq(count.Leveling, 60)
 	eq(count.Class, 66)
 	eq(count.Professions, 12)
 	for _, r in ipairs(ns.Engine.Routes()) do
@@ -133,6 +133,33 @@ test("Mount Hyjal: our own Horde route, every quest in the data and for the Hord
 				if goal[1] == "turnin" and from[goal[2]] then ok(goal.optional, "a hand-in from elsewhere is optional: " .. goal[2]) end
 			end
 			-- Places are Hyjal's, or Everlook's (Winterspring) where Nami stands.
+			if goal.at then ok(goal.at[1] == 2482 or goal.at[1] == 1452, "on Hyjal or in Everlook: " .. goal[2]) end
+		end
+	end
+	ok(quests > 200, "goals: " .. quests)
+end)
+
+test("Mount Hyjal: our own Alliance route, every quest in the data and for the Alliance, every quest taken before it is handed in", function()
+	local _, ns = fresh()
+	local route = ns.Engine.routes["pathwise/alliance/mount-hyjal"]
+	ok(route, "registered")
+	eq(route.faction, "Alliance")
+	eq(route.map, 2482)
+	local quests, taken = 0, {}
+	-- Hand-ins from other zones' quests, taken before you arrive (all optional).
+	local from = { [92842] = true, [91952] = true, [91882] = true, [91877] = true, [92020] = true }
+	for _, step in ipairs(route.steps) do
+		ok(step.title, "every step has a title")
+		for _, goal in ipairs(step) do
+			if goal[1] == "accept" or goal[1] == "complete" or goal[1] == "turnin" then
+				quests = quests + 1
+				local q = ns.Quests.Get(goal[2])
+				ok(q, "in the data: " .. goal[2])
+				ok(q and (q[4] == 0 or q[4] % 256 == 77), "for the Alliance: " .. goal[2])
+				if goal[1] == "accept" then taken[goal[2]] = true end
+				if goal[1] == "turnin" and not from[goal[2]] then ok(taken[goal[2]], "taken before it is handed in: " .. goal[2]) end
+				if goal[1] == "turnin" and from[goal[2]] then ok(goal.optional, "a hand-in from elsewhere is optional: " .. goal[2]) end
+			end
 			if goal.at then ok(goal.at[1] == 2482 or goal.at[1] == 1452, "on Hyjal or in Everlook: " .. goal[2]) end
 		end
 	end
