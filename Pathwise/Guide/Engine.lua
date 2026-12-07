@@ -1369,17 +1369,19 @@ function Engine.Pins()
 end
 
 ---------------------------------------------------------------------------
--- A report of the step shown, for "Report this step": plain text the player
--- copies into Discord or an issue. Nothing is sent anywhere.
+-- A report of the step shown, for "Report this step" and /pw report: plain
+-- text the player copies into Discord or the website's form. Nothing is sent
+-- anywhere. No account, realm or character name: the player adds those if
+-- they want. what: the player's line on what happened (or nil).
 ---------------------------------------------------------------------------
 
-function Engine.ReportText()
+function Engine.ReportText(what)
 	compute()
 	local lines = {}
 	local function add(s) lines[#lines + 1] = s end
-	local version = ns.VERSION
-	local build = GetBuildInfo and select(1, GetBuildInfo()) or "?"
-	add(("Pathwise %s report  ·  client %s  ·  data %s"):format(version, tostring(build), tostring(Q.Data.SOURCE)))
+	add(("Pathwise %s report  ·  data %s"):format(ns.VERSION, tostring(Q.Data.SOURCE)))
+	add(ns.Report.GameLine())
+	add(ns.Report.AddonLine())
 	local route = Engine.Route()
 	if route then
 		add(("Route: %s (%s)  ·  step %s of %d, live step %s"):format(route.title, route.id, tostring(current), #route.steps, tostring(live)))
@@ -1407,11 +1409,14 @@ function Engine.ReportText()
 	if extra then add(("Extra quest: %d %s (%s)"):format(extra.quest, Q.Name(extra.quest), extra.verb)) end
 	local p = Q.Player()
 	add(("Character: %s %s, level %d, %s"):format(tostring(p.race), tostring(p.class), p.level or 0, tostring(p.faction)))
+	local zone, sub = GetRealZoneText and GetRealZoneText(), GetSubZoneText and GetSubZoneText()
+	add(("Zone: %s%s"):format(tostring(zone or "?"), (sub and sub ~= "" and sub ~= zone) and ("  ·  " .. sub) or ""))
 	local map, x, y = C.PlayerMapPosition()
 	add(map and ("Position: map %d (%s) %.2f, %.2f"):format(map, C.MapName(map) or "?", x, y) or "Position: none")
 	local t = ns.Nav.Target()
 	add(t and ("Arrow: %s, map %d %.2f, %.2f"):format(tostring(t.title), t.map, t.x, t.y) or "Arrow: none")
-	add("What went wrong: ")
+	for _, line in ipairs(ns.Report.ErrorLines()) do add(line) end
+	add("What happened: " .. (tostring(what or ""):gsub("[\r\n]+", " ")))
 	return table.concat(lines, "\n")
 end
 

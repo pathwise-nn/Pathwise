@@ -12,10 +12,12 @@
 --   { "slider", label, settingPath, min, max, step, format(v) -> text, unit }
 --       unit "count": whole numbers (columns, slots); else a fraction shown as %
 --   { "progress", fraction }                thin progress line (a profession's skill)
---   { "copy", text, lines }                 selectable text to copy (Ctrl+C)
+--   { "copy", text, lines [, opts] }        selectable text to copy (Ctrl+C); opts.key: Panels.SetCopyText(key, text)
+--                                           changes it; opts.focus: selected as the panel opens
 --   { "icon", size }                        the Pathwise compass mark
 --   { "coords", onSet(x, y), onClear }      X and Y boxes with Set and Clear
---   { "input", key, lines }                 a box to type or paste into; Panels.InputText(key)
+--   { "input", key, lines [, onChange] }    a box to type or paste into; Panels.InputText(key);
+--                                           onChange(text) as the player types
 --   { "divider" }
 --   { "buttons", { { label, kind, onClick }, ... } }   right-aligned footer
 --   { "themes", selectedKey, onPick(key) }  a tile per theme, in its colours
@@ -101,6 +103,8 @@ local function build(name)
 	panel.back:Hide()
 	panel:Hide()
 end
+
+local toFocus -- the copy box to select once the panel opens (Panels.Open)
 
 local function take(kind, make)
 	local list = pool[kind]
@@ -252,13 +256,25 @@ function makers.input()
 	local c = T.Color("text")
 	e:SetTextColor(c[1], c[2], c[3])
 	e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-	e:SetScript("OnTextChanged", function(self) if f.key then inputs[f.key] = self:GetText() end end)
+	e:SetScript("OnTextChanged", function(self, user)
+		if f.key then inputs[f.key] = self:GetText() end
+		if user and f.onChange then f.onChange(self:GetText()) end
+	end)
 	e:SetScript("OnMouseUp", function(self) self:SetFocus() end)
 	f.box = e
 	return f
 end
 
 function Panels.InputText(key) return inputs[key] end
+-- A shown copy box's text, changed in place (no rebuild: the box typed in keeps its focus).
+function Panels.SetCopyText(key, text)
+	for _, f in ipairs(pool.copy) do
+		if f.key == key and f:IsShown() then
+			f.text = text
+			f.box:SetText(text)
+		end
+	end
+end
 function Panels.ClearInput(key) inputs[key] = nil end
 
 function makers.icon()
@@ -402,13 +418,15 @@ local function render(rows)
 			place(f, h, 6)
 		elseif kind == "copy" then
 			local f = take("copy", makers.copy)
-			f.text = r[2]
+			local opts = r[4] or {}
+			f.text, f.key = r[2], opts.key
 			f.box:SetText(r[2])
+			if opts.focus then toFocus = f.box end
 			f.box:SetWidth(inner - 16)
 			place(f, 12 + (r[3] or 6) * 14, 6)
 		elseif kind == "input" then
 			local f = take("input", makers.input)
-			f.key = r[2]
+			f.key, f.onChange = r[2], r[4]
 			f.box:SetText(inputs[r[2]] or "")
 			f.box:SetWidth(inner - 16)
 			place(f, 12 + (r[3] or 3) * 14, 6)
@@ -627,10 +645,17 @@ function Panels.Open(kind)
 	panel:SetFrameStrata(window and "HIGH" or "MEDIUM")
 	panel:SetScale(panelScale())
 	scroll:SetVerticalScroll(0)
+	toFocus = nil
 	render(rows)
 	anchor()
 	panel:Show()
 	panel:Raise()
+	-- A copy box asked to be selected: Ctrl+C at once (Escape lets go of it).
+	if toFocus then
+		toFocus:SetFocus()
+		toFocus:HighlightText()
+		toFocus = nil
+	end
 end
 
 -- Another Pathwise addon's panel (Pathwise.Suite.Panel).
@@ -1185,14 +1210,18 @@ local WEBSITE = "https://pathwise.quest"
 local REPORT_URL = WEBSITE .. "/report"
 Panels.DISCORD, Panels.WEBSITE, Panels.REPORT_URL = DISCORD, WEBSITE, REPORT_URL
 
+-- The report is selected as it opens: Ctrl+C copies it. A line typed under
+-- "What happened?" goes into its last line as the player types.
 function builders.report()
-	local text = ns.Engine.ReportText()
+	local text = ns.Engine.ReportText(Panels.InputText("report.what"))
 	local n = 1
 	for _ in text:gmatch("\n") do n = n + 1 end
 	return {
 		{ "heading", "Report this step" },
-		{ "text", "Click the box, press Ctrl+C, and paste it into a bug report with a line on what went wrong. Nothing is sent from the game." },
-		{ "copy", text, math.min(16, n + 1) },
+		{ "text", "What happened? A line here goes into the report.", "muted" },
+		{ "input", "report.what", 2, function(what) Panels.SetCopyText("report", ns.Engine.ReportText(what)) end },
+		{ "text", "Then click the report, press Ctrl+C, and paste it where it says below. It has no account, realm or character name. Nothing is sent from the game." },
+		{ "copy", text, math.min(18, n + 1), { key = "report", focus = true } },
 		{ "heading", "On the website" },
 		{ "text", "Copy the link and open it in your browser. Log in with Discord, then paste the report into the form.", "muted" },
 		{ "copy", REPORT_URL, 1 },
@@ -1486,6 +1515,7 @@ function builders.settings()
 		for _, m in ipairs(mods) do rows[#rows + 1] = { "choice", m.name, m.about, function() m.open() end } end
 	end
 	rows[#rows + 1] = { "choice", "Waypoint & tools", "Set a waypoint by coordinates; what the arrow sees", function() Panels.Open("tools") end }
+	rows[#rows + 1] = { "choice", "Report a problem", "A report to copy: versions, step, place and recent errors", function() Panels.Open("report") end }
 	rows[#rows + 1] = { "choice", "About Pathwise", (ns.L("Version %s  ·  created by leight_nn & florp   _nn")):format(ns.VERSION), function() Panels.Open("about") end }
 	return rows
 end
@@ -1497,7 +1527,11 @@ ns.On("SHOW_ZONES", function() Panels.OpenRouteBook() end)
 ns.On("SHOW_SETTINGS", function() Panels.Open("settings") end)
 ns.On("SHOW_ROUTES", function() Panels.Open("routes") end)
 ns.On("SHOW_PROFESSIONS", function() Panels.Open("professions") end)
-ns.On("REPORT_STEP", function() Panels.Open("report") end)
+-- A new report starts with an empty "What happened?".
+ns.On("REPORT_STEP", function()
+	if not Panels.IsOpen("report") then Panels.ClearInput("report.what") end
+	Panels.Open("report")
+end)
 ns.On("SHOW_DUNGEONS", function() Panels.Open("dungeons") end)
 ns.On("SHOW_ABOUT", function() Panels.Open("about") end)
 ns.On("GUIDE_UPDATED", function() if Panels.IsOpen("skip") or Panels.IsOpen("professions") or Panels.IsOpen("profession") then Panels.Refresh() end end)
