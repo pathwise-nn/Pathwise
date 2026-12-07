@@ -7,10 +7,10 @@ that version's section.
 ## Unreleased
 
 ### Newer quest data
-- Quest data from QuestieDB's latest Forever data (commit 52c3eea,
-  2026-12-03): 27 more quests, 93 more NPCs and 26 more objects; 71 quests
-  with changed prerequisites, 83 with changed givers or finishers, 108 with
-  new objectives and 211 with race or class limits from players' traces.
+- Quest data from QuestieDB's latest Forever data (commit 3544060,
+  2026-12-06): 27 more quests, 93 more NPCs and 39 more objects; 95 quests
+  with changed prerequisites, 82 with changed givers or finishers, 109 with
+  new objectives and 251 with changed race or class limits.
   Pathwise Gear's Best in Slot rebuilt from it.
 - Four more instances in Dungeons: The Drowned City, Krol'dok Stronghold,
   Alcaz Prison and Blackmaw Hold.

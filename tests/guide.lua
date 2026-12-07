@@ -103,7 +103,10 @@ test("Riverglades: our own Horde route, every quest in the data, every place on 
 				quests = quests + 1
 				local q = ns.Quests.Get(goal[2])
 				ok(q, "in the data: " .. goal[2])
-				ok(q and (q[4] == 0 or q[4] == 8589934770), "for the Horde: " .. goal[2])
+				-- Any race, or Horde races only (QuestieDB may narrow a quest to some of them).
+				local alliance = false
+				for _, bit in ipairs({ 1, 4, 8, 64, 4294967296 }) do if q and ns.Quests.HasBit(q[4], bit) then alliance = true end end
+				ok(q and (q[4] == 0 or not alliance), "for the Horde: " .. goal[2])
 			end
 			if goal.at then eq(goal.at[1], 2548, "in the Riverglades: " .. goal[2]) end
 		end
@@ -127,7 +130,10 @@ test("Mount Hyjal: our own Horde route, every quest in the data and for the Hord
 				quests = quests + 1
 				local q = ns.Quests.Get(goal[2])
 				ok(q, "in the data: " .. goal[2])
-				ok(q and (q[4] == 0 or q[4] == 8589934770), "for the Horde: " .. goal[2])
+				-- Any race, or Horde races only (QuestieDB may narrow a quest to some of them).
+				local alliance = false
+				for _, bit in ipairs({ 1, 4, 8, 64, 4294967296 }) do if q and ns.Quests.HasBit(q[4], bit) then alliance = true end end
+				ok(q and (q[4] == 0 or not alliance), "for the Horde: " .. goal[2])
 				if goal[1] == "accept" then taken[goal[2]] = true end
 				if goal[1] == "turnin" and not from[goal[2]] then ok(taken[goal[2]], "taken before it is handed in: " .. goal[2]) end
 				if goal[1] == "turnin" and from[goal[2]] then ok(goal.optional, "a hand-in from elsewhere is optional: " .. goal[2]) end
