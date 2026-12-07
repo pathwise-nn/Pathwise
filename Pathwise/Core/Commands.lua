@@ -171,7 +171,7 @@ ns.Command("about", function()
 	ns.Print((ns.L("Pathwise %s  ·  Every quest. Every craft. Every level.  ·  created by leight_nn & florp  _nn")):format(ns.VERSION))
 	ns.Fire("SHOW_ABOUT")
 end, "version and credits")
-ns.Command("report", function() ns.Fire("REPORT_STEP") end, "a report of this step to paste into Discord")
+ns.Command("report", function() ns.Fire("REPORT_STEP") end, "a bug report to copy: versions, step, place and recent errors")
 
 ns.Command("settings", function() ns.Fire("SHOW_SETTINGS") end, "open the settings panel")
 ns.Command("zones", function() ns.Fire("SHOW_ZONES") end, "the route book: every leveling route by level, its steps, and switching")

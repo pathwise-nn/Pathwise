@@ -3,7 +3,7 @@
 --
 -- Instances, bosses and items: Forever's client tables Map, Difficulty,
 -- DungeonEncounter, ItemSparse and Item (build 1.60.1.71139, via wago.tools; (c) Blizzard Entertainment).
--- Who drops what: QuestieDB's Forever data (commit 52c3eea), by the Questie team
+-- Who drops what: QuestieDB's Forever data (commit 3544060), by the Questie team
 -- and contributors, used under GPL-3.0 (THIRD_PARTY.md). It has no drop chances.
 -- Also: 0 drops players saw in game and sent in (tools/data/reported-drops.lua).
 -- Nothing here comes from AtlasLoot or Wowhead.
@@ -23,7 +23,7 @@ local D = {}
 ns.LootData = D
 
 D.BUILD = "1.60.1.71139"
-D.QUESTIEDB = "52c3eea"
+D.QUESTIEDB = "3544060"
 
 D.INSTANCES = {
 	{ 389, "Ragefire Chasm", false, 10, { 13, 16 }, {2732,2733,2734,2735} },
@@ -148,7 +148,7 @@ D.ENCOUNTERS = {
 	[488] = { "Jammal'an the Prophet", 109, 0, {5710}, {273119,6212,10110,10806,10807,10808} },
 	[490] = { "Morphaz", 109, 0, {5719}, {20019,20022,20025,20085} },
 	[491] = { "Hazzas", 109, 0, {5722}, {} },
-	[492] = { "Avatar of Hakkar", 109, 0, {8443}, {} },
+	[492] = { "Avatar of Hakkar", 109, 0, {8443}, {10663} },
 	[493] = { "Shade of Eranikus", 109, 0, {5709}, {272026,10110,10167,10454} },
 	[547] = { "Revelosh", 70, 0, {6910}, {7741,9387,9388,9389,9390} },
 	[548] = { "The Lost Dwarves", 70, 0, {}, {} },
@@ -910,6 +910,7 @@ D.ITEMS = {
 	[10454] = { "Essence of Eranikus", 0, 48, 48, 0, 12, 0 },
 	[10660] = { "First Mosh'aru Tablet", 1, 1, 0, 0, 12, 0 },
 	[10661] = { "Second Mosh'aru Tablet", 1, 1, 0, 0, 12, 0 },
+	[10663] = { "Essence of Hakkar", 1, 1, 0, 0, 0, 8 },
 	[10758] = { "X'caliboar", 0, 42, 37, 17, 2, 8 },
 	[10760] = { "Swine Fists", 0, 42, 37, 10, 4, 2 },
 	[10761] = { "Coldrage Dagger", 0, 43, 38, 13, 2, 15 },

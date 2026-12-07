@@ -75,13 +75,13 @@ end)
 -- The converted routes
 ---------------------------------------------------------------------------
 
-test("routes: every route loads (57 converted leveling and our Riverglades and Mount Hyjal, 66 class, 12 professions)", function()
+test("routes: every route loads (57 converted leveling and our Riverglades and two Mount Hyjal, 66 class and our 18 Tier 0.5, 12 professions)", function()
 	local stub, ns = fresh()
 	for _, m in ipairs(stub.printed) do ok(not m:find("error"), m) end
 	local count = {}
 	for _, r in ipairs(ns.Engine.Routes()) do count[r.category] = (count[r.category] or 0) + 1 end
-	eq(count.Leveling, 59)
-	eq(count.Class, 66)
+	eq(count.Leveling, 60)
+	eq(count.Class, 84)
 	eq(count.Professions, 12)
 	for _, r in ipairs(ns.Engine.Routes()) do
 		local problems = ns.Engine.Check(r)
@@ -103,7 +103,10 @@ test("Riverglades: our own Horde route, every quest in the data, every place on 
 				quests = quests + 1
 				local q = ns.Quests.Get(goal[2])
 				ok(q, "in the data: " .. goal[2])
-				ok(q and (q[4] == 0 or q[4] == 8589934770), "for the Horde: " .. goal[2])
+				-- Any race, or Horde races only (QuestieDB may narrow a quest to some of them).
+				local alliance = false
+				for _, bit in ipairs({ 1, 4, 8, 64, 4294967296 }) do if q and ns.Quests.HasBit(q[4], bit) then alliance = true end end
+				ok(q and (q[4] == 0 or not alliance), "for the Horde: " .. goal[2])
 			end
 			if goal.at then eq(goal.at[1], 2548, "in the Riverglades: " .. goal[2]) end
 		end
@@ -127,12 +130,139 @@ test("Mount Hyjal: our own Horde route, every quest in the data and for the Hord
 				quests = quests + 1
 				local q = ns.Quests.Get(goal[2])
 				ok(q, "in the data: " .. goal[2])
-				ok(q and (q[4] == 0 or q[4] == 8589934770), "for the Horde: " .. goal[2])
+				-- Any race, or Horde races only (QuestieDB may narrow a quest to some of them).
+				local alliance = false
+				for _, bit in ipairs({ 1, 4, 8, 64, 4294967296 }) do if q and ns.Quests.HasBit(q[4], bit) then alliance = true end end
+				ok(q and (q[4] == 0 or not alliance), "for the Horde: " .. goal[2])
 				if goal[1] == "accept" then taken[goal[2]] = true end
 				if goal[1] == "turnin" and not from[goal[2]] then ok(taken[goal[2]], "taken before it is handed in: " .. goal[2]) end
 				if goal[1] == "turnin" and from[goal[2]] then ok(goal.optional, "a hand-in from elsewhere is optional: " .. goal[2]) end
 			end
 			-- Places are Hyjal's, or Everlook's (Winterspring) where Nami stands.
+			if goal.at then ok(goal.at[1] == 2482 or goal.at[1] == 1452, "on Hyjal or in Everlook: " .. goal[2]) end
+		end
+	end
+	ok(quests > 200, "goals: " .. quests)
+end)
+
+-- Tier 0.5 (Dungeon Set 2): QuestieDB 217ea44's Forever chain, a route per class and side.
+test("Tier 0.5: a route per class and side, every quest for that class and side, taken after its prerequisites", function()
+	local _, ns = fresh()
+	local Q, D, T = ns.Quests, ns.Quests.Data, Pathwise.DungeonSet2
+	local ALLIANCE_BITS = { 1, 4, 8, 64, 4294967296 }
+	local GIVER = { Alliance = 230319, Horde = 230317 } -- Deliana, Mokvar
+	local routes = 0
+	for class, sides in pairs(T.HANDINS) do
+		for faction, handins in pairs(sides) do
+			local route = ns.Engine.routes[("pathwise/dungeon-set-2/%s/%s"):format(faction:lower(), class:lower())]
+			ok(route, "registered: " .. faction .. " " .. class)
+			routes = routes + 1
+			eq(route.category, "Class")
+			eq(route.faction, faction)
+			eq(route.classes[1], class)
+			-- The four hand-ins are this class's and side's, given by the new Deliana or Mokvar.
+			for i, q in ipairs(handins) do
+				local quest = D.quests[q]
+				ok(quest, "in the data: " .. q)
+				ok(Q.HasBit(quest[5], Q.CLASS_BIT[class]) and quest[5] == Q.CLASS_BIT[class], class .. " only: " .. q)
+				local giver = i == 3 and 16016 or GIVER[faction] -- Anthion Harmon gives Anthion's Parting Words
+				eq(quest[7][1], giver, "giver of " .. q)
+				eq(quest[10][1], GIVER[faction], "finisher of " .. q)
+			end
+			for _, q in ipairs(T.BODLEY[class]) do ok(Q.HasBit(D.quests[q][5], Q.CLASS_BIT[class]), class .. " takes Bodley's " .. q) end
+			local taken, done, quests = {}, {}, 0
+			for s, step in ipairs(route.steps) do
+				ok(step.title, "every step has a title")
+				ok(not (step.note or ""):find("nil"), "a note read from the data: " .. tostring(step.note))
+				for _, goal in ipairs(step) do
+					local q = D.quests[goal[2]]
+					quests = quests + 1
+					ok(q, "in the data: " .. tostring(goal[2]))
+					-- For this side: any race, or this side's races only.
+					local alliance = false
+					for _, bit in ipairs(ALLIANCE_BITS) do if Q.HasBit(q[4], bit) then alliance = true end end
+					ok(q[4] == 0 or alliance == (faction == "Alliance"), faction .. ": " .. goal[2])
+					ok(q[5] == 0 or Q.HasBit(q[5], Q.CLASS_BIT[class]), class .. ": " .. goal[2])
+					if goal[1] == "accept" then
+						local any = not q[13] or #q[13] == 0
+						for _, p in ipairs(q[13] or {}) do if done[p] then any = true end end
+						for _, p in ipairs(q[14] or {}) do if not done[p] then any = false end end
+						ok(any, ("%s step %d: %s's prerequisite is handed in first"):format(route.id, s, goal[2]))
+						taken[goal[2]] = true
+					elseif goal[1] == "turnin" then
+						ok(taken[goal[2]], "taken before it is handed in: " .. goal[2])
+						done[goal[2]] = true
+					end
+				end
+			end
+			ok(done[handins[4]], "ends with Saving the Best for Last")
+			eq(quests, 79, route.id .. " goals")
+		end
+	end
+	eq(routes, 18, "9 classes, both sides")
+end)
+
+test("Tier 0.5: the notes name each class's pieces and where they drop, from the data", function()
+	local _, ns = fresh()
+	local function notes(id)
+		local out = {}
+		for _, step in ipairs(ns.Engine.routes[id].steps) do out[#out + 1] = step.note or "" end
+		return table.concat(out, "\n")
+	end
+	local druid = notes("pathwise/dungeon-set-2/alliance/druid")
+	ok(druid:find("Deliana, in Ironforge", 1, true), "Deliana")
+	ok(druid:find("Wildheart Boots (Mother Smolderweb, Blackrock Spire)", 1, true), "boots: " .. druid)
+	ok(druid:find("Wildheart Kilt (Baron Rivendare, Stratholme)", 1, true), "kilt")
+	ok(druid:find("Acquire 15 Winterspring Blood Samples and 20 gold", 1, true), "Alliance samples, the quest's own text")
+	ok(druid:find("summon Isalien in Dire Maul", 1, true), "the left piece: Isalien")
+	ok(druid:find("summon Mor Grayhoof in Blackrock Spire", 1, true), "the right piece: Mor Grayhoof")
+	ok(druid:find("Ash of Asharell (Executor Asharell)", 1, true), "Forever's Ash of Asharell")
+	local paladin = notes("pathwise/dungeon-set-2/horde/paladin")
+	ok(paladin:find("Mokvar, in Orgrimmar", 1, true), "Mokvar")
+	ok(paladin:find("Acquire 15 Silithus Venom Samples", 1, true), "Horde samples")
+	ok(paladin:find("Brilliant Sword of Zealotry (Scarlet Praetorian)", 1, true) == nil, "not a paladin's part")
+	ok(paladin:find("Lightforge Gauntlets (Timmy the Cruel, Stratholme)", 1, true), "gauntlets")
+	ok(paladin:find("summon Kormok in Scholomance", 1, true), "the left piece: Kormok")
+	local hunter = notes("pathwise/dungeon-set-2/horde/hunter")
+	ok(hunter:find("summon Jarien and Sothos in Stratholme", 1, true), "Jarien and Sothos")
+	ok(hunter:find("Brilliant Sword of Zealotry (Scarlet Praetorian)", 1, true), "a hunter's part, each name once")
+end)
+
+test("Tier 0.5: a class sees only its own route", function()
+	local _, ns = fresh()
+	local function ids(p)
+		local out = {}
+		for _, r in ipairs(ns.Engine.RoutesFor(p, "Class")) do if r.id:find("dungeon%-set%-2") then out[#out + 1] = r.id end end
+		return out
+	end
+	local list = ids({ class = "SHAMAN", faction = "Alliance", race = "Dwarf", level = 60 })
+	eq(#list, 1, "one route")
+	eq(list[1], "pathwise/dungeon-set-2/alliance/shaman")
+	list = ids({ class = "PALADIN", faction = "Horde", race = "Tauren", level = 60 })
+	eq(list[1], "pathwise/dungeon-set-2/horde/paladin")
+end)
+
+test("Mount Hyjal: our own Alliance route, every quest in the data and for the Alliance, every quest taken before it is handed in", function()
+	local _, ns = fresh()
+	local route = ns.Engine.routes["pathwise/alliance/mount-hyjal"]
+	ok(route, "registered")
+	eq(route.faction, "Alliance")
+	eq(route.map, 2482)
+	local quests, taken = 0, {}
+	-- Hand-ins from other zones' quests, taken before you arrive (all optional).
+	local from = { [92842] = true, [91952] = true, [91882] = true, [91877] = true, [92020] = true }
+	for _, step in ipairs(route.steps) do
+		ok(step.title, "every step has a title")
+		for _, goal in ipairs(step) do
+			if goal[1] == "accept" or goal[1] == "complete" or goal[1] == "turnin" then
+				quests = quests + 1
+				local q = ns.Quests.Get(goal[2])
+				ok(q, "in the data: " .. goal[2])
+				ok(q and (q[4] == 0 or q[4] % 256 == 77), "for the Alliance: " .. goal[2])
+				if goal[1] == "accept" then taken[goal[2]] = true end
+				if goal[1] == "turnin" and not from[goal[2]] then ok(taken[goal[2]], "taken before it is handed in: " .. goal[2]) end
+				if goal[1] == "turnin" and from[goal[2]] then ok(goal.optional, "a hand-in from elsewhere is optional: " .. goal[2]) end
+			end
 			if goal.at then ok(goal.at[1] == 2482 or goal.at[1] == 1452, "on Hyjal or in Everlook: " .. goal[2]) end
 		end
 	end
