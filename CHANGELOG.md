@@ -6,6 +6,8 @@ that version's section.
 
 ## Unreleased
 
+## 0.3.27 (2026-12-07)
+
 ### Tier 0.5 (Dungeon Set 2) guide
 - A step-by-step Tier 0.5 guide in the Class tab, one route per class and
   side (18 routes, levels 58-60): Deliana or Mokvar, Mux in Gadgetzan,
