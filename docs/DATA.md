@@ -24,6 +24,45 @@ data, never typed in.
 `tools/data/build.lua` runs every QuestieDB file in a sandbox that can only
 build tables (no file, OS or network access).
 
+## The weekly QuestieDB check
+
+`.github/workflows/questiedb.yml` does the steps above by itself. Every
+Monday (and from Actions > QuestieDB check > Run workflow) it asks
+QuestieDB for its newest commit. When that is newer than the one in
+`Data.lua`'s `D.SOURCE`, `tools/data/questiedb-update.sh`:
+
+1. exports QuestieDB's Forever folders into `data/sources/questiedb`;
+2. runs `npm run data` (with `PATHWISE_QUESTIEDB_COMMIT`), `gear:data`,
+   `loot` (on the client build `Loot.lua` already names) and
+   `insights:routes`, and updates the commit named here and in
+   `THIRD_PARTY.md`;
+3. runs the route audit before and after, and `npm test`;
+4. opens a pull request to `main` from `questiedb/<commit>`. Its text names
+   the old and new commits, counts the quests, NPCs, objects and items
+   added, removed and changed (`tools/data/diff.lua`), and lists route
+   quests the data no longer has, route quests now for fewer of the
+   route's races, route steps that now take a quest before its
+   prerequisite, route quests whose prerequisites changed and new audit
+   findings. These are leads to check, not proof. It says it is not checked in game. When `npm test` fails the
+   pull request is a draft and shows the failure.
+
+It never merges, tags or releases: someone reads the pull request, fixes
+the routes it flags, adds the CHANGELOG line and merges. Nothing happens
+when the commit only touches other games' data. Closing a pull request
+without merging skips that commit; the next newer one gets its own. Run
+by hand with Dry run ticked to see the summary without a pull request,
+or with a commit to build an older one.
+
+To open pull requests the workflow needs either Settings > Actions >
+General > Workflow permissions > "Allow GitHub Actions to create and
+approve pull requests", or a secret `QUESTIEDB_PR_TOKEN` (a fine-grained
+token for this repository with Contents and Pull requests read and write).
+
+By hand: `bash tools/data/questiedb-update.sh` from the repo root (Git
+Bash on Windows), with `DRY_RUN=1` to leave out the pull request,
+`QDB_COMMIT=<commit>` for another commit, `FORCE=1` to rebuild anyway.
+A dry run leaves the rebuilt files in the working tree.
+
 ## What the build does
 
 - Loads QuestieDB's schemas (`src/meta`) and constants (`src/corrections/enum`).

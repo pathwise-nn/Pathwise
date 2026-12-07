@@ -86,6 +86,9 @@ Needs Lua 5.1 (`lua5.1`) and Node 24 or newer.
 - `npm run kit` copies Pathwise UI's shared files into Pathwise Heal,
   Pathwise Encounters and Pathwise Loot (`docs/HEAL.md`)
 - `npm run loot` rebuilds Pathwise Loot's boss and drop data (`docs/LOOT.md`)
+- A weekly workflow checks QuestieDB for newer Forever data and opens a
+  pull request with the rebuilt data and a summary; it never merges or
+  releases (`docs/DATA.md`, "The weekly QuestieDB check")
 - `npm run media` redraws the textures in `Pathwise/Media/`;
   `npm run media:ui` those in `PathwiseUI/Media/`
 - `node tools/pack.js` builds one release zip per addon in `dist/`

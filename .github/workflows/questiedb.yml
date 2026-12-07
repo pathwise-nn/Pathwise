@@ -1,0 +1,71 @@
+# QuestieDB check: once a week (and from Actions > QuestieDB check > Run
+# workflow), looks for a newer commit of QuestieDB's Forever data. When there
+# is one, it rebuilds Pathwise's data the way docs/DATA.md says, runs
+# npm test and the route audit, and opens a pull request to main that names
+# both commits and sums up what changed. When the tests fail the pull
+# request is a draft and says why. It never merges, tags or releases.
+# The steps are in tools/data/questiedb-update.sh.
+#
+# Opening the pull request needs one of:
+#   * Settings > Actions > General > Workflow permissions: "Allow GitHub
+#     Actions to create and approve pull requests" ticked, or
+#   * a secret QUESTIEDB_PR_TOKEN: a fine-grained token for this repository
+#     with Contents and Pull requests read and write.
+# Closing a pull request without merging skips that QuestieDB commit; the
+# next newer one gets its own.
+
+name: QuestieDB check
+
+on:
+  schedule:
+    - cron: "17 6 * * 1" # Mondays 06:17 UTC
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "QuestieDB commit to build (empty: the newest)"
+        required: false
+        default: ""
+      dry_run:
+        description: "Dry run: build and test, write the summary, open no pull request"
+        type: boolean
+        default: false
+      force:
+        description: "Rebuild even if Pathwise has that commit or a pull request for it exists"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # push the questiedb/<commit> branch
+  pull-requests: write
+
+concurrency:
+  group: questiedb
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pull requests come from main only
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && !inputs.dry_run
+        run: echo "Run this on main, or tick Dry run." && exit 1
+
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.QUESTIEDB_PR_TOKEN || github.token }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Lua 5.1
+        run: sudo apt-get update && sudo apt-get install -y lua5.1
+
+      - name: Rebuild from QuestieDB and open a pull request
+        env:
+          GH_TOKEN: ${{ secrets.QUESTIEDB_PR_TOKEN || github.token }}
+          QDB_COMMIT: ${{ inputs.commit }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+          FORCE: ${{ inputs.force && '1' || '' }}
+          SUMMARY: ${{ github.step_summary }}
+        run: bash tools/data/questiedb-update.sh
