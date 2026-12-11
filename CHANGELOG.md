@@ -6,6 +6,20 @@ that version's section.
 
 ## Unreleased
 
+### Data for the 1.60.1.71346 patch
+- Quest, NPC, object and item data rebuilt from QuestieDB `736bca3` (was
+  `3544060`): 5 new quests, 10 new NPCs, 7 new objects and 2 new items;
+  157 quests changed level, and 12 changed giver or finisher. No route quest
+  was lost or moved behind a prerequisite.
+- Pathwise Loot rebuilt from the new client (1.60.1.71346): the Dungeon Set 2
+  summoned bosses (Theldren in Blackrock Depths, Isalien in Dire Maul, Jarien
+  and Sothos in Stratholme, Mor Grayhoof in Blackrock Spire) and their drops,
+  and The Shaper's Terrace's Ravasaur Hunters loot and level range.
+- Interface stays 16001: the patch is still 1.60.1.
+- The weekly QuestieDB check now labels Pathwise Loot with the QuestieDB
+  commit, and its summary reads the Tier 0.5 routes without failing.
+- Not checked in game.
+
 ## 0.3.28 (2026-12-07)
 
 ### Pathwise Heal: role icons

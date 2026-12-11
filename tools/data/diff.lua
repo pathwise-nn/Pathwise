@@ -90,7 +90,7 @@ do
 	local p = io.popen(SEP == "\\" and 'dir /b "Pathwise\\Routes\\*.lua"' or 'ls Pathwise/Routes/*.lua')
 	for line in p:lines() do
 		local file = line:match("[^/\\]+%.lua$")
-		if file then assert(loadfile("Pathwise/Routes/" .. file))("Pathwise", {}) end
+		if file then assert(loadfile("Pathwise/Routes/" .. file))("Pathwise", { Quests = { Data = B } }) end
 	end
 	p:close()
 	Pathwise = saved

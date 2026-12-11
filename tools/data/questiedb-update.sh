@@ -80,7 +80,7 @@ lootBuild=$(sed -n 's/.*(build \([0-9.]*\), via wago\.tools.*/\1/p' Pathwise_Loo
 
 PATHWISE_QUESTIEDB_COMMIT=$short lua5.1 tools/data/build.lua
 lua5.1 tools/gear/data.lua
-node tools/data/loot.js "$lootBuild"
+PATHWISE_QUESTIEDB_COMMIT=$short node tools/data/loot.js "$lootBuild"
 lua5.1 tools/insights/routes.lua
 
 # Only the commit label changed (QuestieDB's commit touched other games' data):
