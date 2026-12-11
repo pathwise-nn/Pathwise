@@ -6,6 +6,8 @@ that version's section.
 
 ## Unreleased
 
+## 0.3.29 (2026-12-11)
+
 ### Data for the 1.60.1.71346 patch
 - Quest, NPC, object and item data rebuilt from QuestieDB `736bca3` (was
   `3544060`): 5 new quests, 10 new NPCs, 7 new objects and 2 new items;
