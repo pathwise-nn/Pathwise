@@ -107,7 +107,7 @@ local function private(text)
 end
 Report.Private = private
 
--- "Game: 1.60.1.71139 (16001), enUS"
+-- "Game: 1.60.1.71346 (16001), enUS"
 function Report.GameLine()
 	if not GetBuildInfo then return "Game: ?" end
 	local version, build, _, interface = GetBuildInfo()
