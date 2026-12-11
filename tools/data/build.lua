@@ -798,6 +798,10 @@ do
 		elseif g.id >= 16000 and #qlevels >= 2 then
 			table.sort(qlevels)
 			lo, hi, from = pct(qlevels, 0.1), pct(qlevels, 0.9), "quests"
+		elseif bosses >= 1 and friendly < hostile then
+			-- A raid of few monsters, all of them bosses (Onyxia's Lair: Onyxia
+			-- and her whelps, every one above level 62): a level-60 raid.
+			lo, hi, from = 60, 60, "bosses"
 		end
 		if lo and #g.entrances > 0 then
 			for area in pairs(g.areas) do dungeonOfArea[area] = g.id end
@@ -810,7 +814,7 @@ do
 			for _, e in ipairs(g.entrances) do if not e[4] then all = false end end
 			dungeons[g.id] = {
 				name = g.name, levels = { lo, hi }, levelsFrom = from, quests = #qs > 0 and qs or nil,
-				raid = bosses >= 3 or nil, entrances = g.entrances, monsters = hostile,
+				raid = (bosses >= 3 or from == "bosses") or nil, entrances = g.entrances, monsters = hostile,
 				unverified = all or nil,
 			}
 		end
@@ -926,7 +930,7 @@ section("gather", gather)
 f:write("-- gear[id] = { requiredLevel, itemLevel, class, subClass, rewardQuests, dropNpcs, vendors, worldDrop, dungeon,\n")
 f:write("--   craft = { skillLine, skill, spell, recipeItem, sod, bindsOnPickup } }\n")
 section("gear", gear)
-f:write("-- dungeons[areaId] = { name, levels = { low, high }, levelsFrom = \"monsters\" | \"quests\", quests = { ids }, raid,\n")
+f:write("-- dungeons[areaId] = { name, levels = { low, high }, levelsFrom = \"monsters\" | \"quests\" | \"bosses\", quests = { ids }, raid,\n")
 f:write("--   entrances = { { uiMap, x, y, unverified }, ... } (verified first), monsters, unverified (every entrance) }\n")
 f:write("D.dungeons = {\n")
 for _, id in ipairs(sortedIds(dungeons)) do

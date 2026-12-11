@@ -90,7 +90,9 @@ do
 	local p = io.popen(SEP == "\\" and 'dir /b "Pathwise\\Routes\\*.lua"' or 'ls Pathwise/Routes/*.lua')
 	for line in p:lines() do
 		local file = line:match("[^/\\]+%.lua$")
-		if file then assert(loadfile("Pathwise/Routes/" .. file))("Pathwise", {}) end
+		-- Routes that read the data as they load (DungeonSet2.lua) get the
+		-- new data where the addon gives it (ns.Quests.Data).
+		if file then assert(loadfile("Pathwise/Routes/" .. file))("Pathwise", { Quests = { Data = B } }) end
 	end
 	p:close()
 	Pathwise = saved

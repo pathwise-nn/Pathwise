@@ -20,6 +20,9 @@ Blizzard's Forever UI source and the tests' client stub only.
   `/pwenc phase 3`.
 - **Every raid boss is recognised**, along with dungeon and world bosses
   (`enc.dungeons`), and gets a header with its name and the fight's time.
+  A boss the data does not list, fought in a raid-sized group (10 or more:
+  the new raids, whose bosses Forever's client does not list), counts as a
+  raid boss.
 - **Pull history**: each pull's encounter, kill or wipe, length and phase is
   kept in `ns.Data("pulls")` (100 pulls). These are the first step towards
   timings observed on Forever.

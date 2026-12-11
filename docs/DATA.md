@@ -10,7 +10,7 @@ data, never typed in.
 ## Rebuilding the data
 
 1. Get QuestieDB's Forever sources into `data/sources/questiedb` (not
-   committed). The version Pathwise was built from is commit `3544060` (2026-12-06), Pathwise Loot's too;
+   committed). The version Pathwise was built from is commit `fd2269f` (2026-12-10), Pathwise Loot's too;
    only these folders are needed: `data/Forever`, `src/corrections/Forever`,
    `src/corrections/enum`, `src/meta`, `support/Forever`.
 2. `npm run data` (that is `lua5.1 tools/data/build.lua`) writes
@@ -93,6 +93,10 @@ instances (area ids from 16000), whose levels come from their quests.
 Levels are the 10th to 90th percentile of the monsters' levels; a raid has
 three or more monsters above level 62. Entrances QuestieDB marks as
 unverified on Forever keep that mark, and the guide says so.
+
+A raid whose monsters in the data are all raid bosses (above level 62:
+Onyxia's Lair, Onyxia and her whelps) is kept as a level-60 raid
+(`levelsFrom = "bosses"`); the other rules need eight monsters with levels.
 
 ## Pathwise Loot's data
 

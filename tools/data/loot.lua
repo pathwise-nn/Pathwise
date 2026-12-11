@@ -149,6 +149,30 @@ for _, e in ipairs(csv("DungeonEncounter")) do
 	end
 end
 
+-- Raids the client has a map for but no boss rows: Forever keeps the bosses
+-- of the raids it opened on 9 December 2026 (build 1.60.1.71346) on its
+-- servers. Listed so the loot browser shows them among the raids; their
+-- bosses and drops fill in from what players see (Pathwise_Loot/Loot/Learn.lua
+-- files a boss it does not know under the instance of the same map).
+-- Sizes from Blizzard's raid announcement ("World of Warcraft: Forever Raids
+-- Now Live!"); the client says 0. Emerald Dream (169), an unused map with no
+-- bosses either, stays out.
+local BOSSLESS_RAIDS = { [2981] = 20, [3052] = 10 } -- Hyjal Summit, The Barrow Deeps
+for mapId, size in pairs(BOSSLESS_RAIDS) do
+	local m = maps[mapId]
+	if m and not instances[mapId] and tonumber(m.InstanceType) == 2 then
+		local name = m.MapName_lang
+		local area = tonumber(m.AreaTableID)
+		local dungeon = (area and Q.dungeonOfArea[area]) or dungeonByName[norm(name)]
+		local inst = { map = mapId, name = name, raid = true, size = size, dungeon = dungeon, list = {} }
+		if dungeon and Q.dungeons[dungeon] then
+			local lv = Q.dungeons[dungeon].levels
+			inst.levels = lv and { lv[1], lv[2] } or nil
+		end
+		instances[mapId] = inst
+	end
+end
+
 ---------------------------------------------------------------------------
 -- Bosses: the QuestieDB NPC with the boss's name, inside the instance
 ---------------------------------------------------------------------------

@@ -2,8 +2,8 @@
 -- change the generator or its sources and rebuild.
 --
 -- Instances, bosses and items: Forever's client tables Map, Difficulty,
--- DungeonEncounter, ItemSparse and Item (build 1.60.1.71139, via wago.tools; (c) Blizzard Entertainment).
--- Who drops what: QuestieDB's Forever data (commit 3544060), by the Questie team
+-- DungeonEncounter, ItemSparse and Item (build 1.60.1.71346, via wago.tools; (c) Blizzard Entertainment).
+-- Who drops what: QuestieDB's Forever data (commit fd2269f), by the Questie team
 -- and contributors, used under GPL-3.0 (THIRD_PARTY.md). It has no drop chances.
 -- Also: 0 drops players saw in game and sent in (tools/data/reported-drops.lua).
 -- Nothing here comes from AtlasLoot or Wowhead.
@@ -22,8 +22,8 @@ local ADDON, ns = ...
 local D = {}
 ns.LootData = D
 
-D.BUILD = "1.60.1.71139"
-D.QUESTIEDB = "3544060"
+D.BUILD = "1.60.1.71346"
+D.QUESTIEDB = "fd2269f"
 
 D.INSTANCES = {
 	{ 389, "Ragefire Chasm", false, 10, { 13, 16 }, {2732,2733,2734,2735} },
@@ -46,28 +46,30 @@ D.INSTANCES = {
 	{ 349, "Maraudon", false, 10, { 43, 50 }, {422,423,427,424,425,426,428,429} },
 	{ 209, "Zul'Farrak", false, 10, { 43, 47 }, {593,594,595,596,597,598,599,600} },
 	{ 109, "Sunken Temple", false, 20, { 47, 53 }, {492,488,486,2953,487,2954,490,2957,491,493,2814} },
-	{ 230, "Blackrock Depths", false, 5, { 50, 57 }, {227,228,229,230,231,232,233,234,235,236,237,238,239,240,241,2791,242,243,244,2789,2790} },
+	{ 230, "Blackrock Depths", false, 5, { 50, 57 }, {227,228,229,230,3758,231,232,233,234,235,236,237,238,239,240,241,2791,242,243,244,2789,2790} },
 	{ 2994, "Alcaz Prison", false, 0, { 53, 53 }, {3403,3410,3418,3415,3409} },
 	{ 2974, "Blackmaw Hold", false, 0, { 55, 57 }, {3315,3316,3327,3322,3334,3323,3336} },
-	{ 229, "Blackrock Spire", false, 10, { 55, 60 }, {267,268,269,270,271,272,274,273,275,3062,3063,3068,3069,3070} },
-	{ 429, "Dire Maul", false, 5, { 56, 60 }, {343,344,345,2792,346,350,347,348,349,361,362,363,364,365,366,367,368,2793,2794} },
-	{ 329, "Stratholme", false, 5, { 56, 61 }, {473,474,476,475,477,478,472,479,480,481,482,483,484,2795,2796,2797,2798,2799,2800} },
+	{ 229, "Blackrock Spire", false, 10, { 55, 60 }, {267,268,269,270,271,272,274,273,275,3062,3063,3068,3069,3070,3761} },
+	{ 429, "Dire Maul", false, 5, { 56, 60 }, {343,344,345,2792,346,3759,350,347,348,349,361,362,363,364,365,366,367,368,2793,2794} },
+	{ 329, "Stratholme", false, 5, { 56, 61 }, {473,474,476,475,477,478,472,479,480,481,482,483,484,2795,2796,2797,2798,2799,2800,3760} },
 	{ 289, "Scholomance", false, 5, { 58, 61 }, {2805,2804,2811,2809,2813,3055,2810,2803,2802,2808,2812,2807,2806,2801} },
 	{ 2921, "Naxxramas", false, 0, { 60, 61 }, {3296} },
+	{ 3001, "The Shaper's Terrace", false, 0, { 60, 60 }, {3498,3499,3500,3501,3507,3503,3504,3597,3505,3600,3502} },
 	{ 2784, "Demon Fall Canyon", false, 5, nil, {3023,3028,3029,3030,3024,3031,3080} },
 	{ 2875, "Karazhan Crypts", false, 0, nil, {3141,3146,3144,3145,3143,3152,3168,3169,3170,3171,3172} },
 	{ 2720, "The Searing Basin", false, 0, nil, {3025} },
-	{ 3001, "The Shaper's Terrace", false, 0, nil, {3498,3499,3500,3501,3507,3503,3504,3597,3505,3600,3502} },
 	{ 531, "Ahn'Qiraj Temple", true, 40, { 60, 62 }, {709,710,711,712,713,714,715,716,717} },
 	{ 469, "Blackwing Lair", true, 40, { 60, 62 }, {610,611,612,613,614,615,616,617} },
 	{ 409, "Molten Core", true, 40, { 60, 62 }, {663,664,665,666,667,668,669,670,671,672,3018} },
 	{ 533, "Naxxramas", true, 40, { 60, 61 }, {1107,1110,1116,1117,1112,1115,1113,1109,1121,1118,1111,1108,1120,1119,1114} },
+	{ 249, "Onyxia's Lair", true, 40, { 60, 60 }, {1084} },
 	{ 509, "Ruins of Ahn'Qiraj", true, 20, { 60, 61 }, {718,719,720,721,722,723} },
 	{ 309, "Zul'Gurub", true, 20, { 60, 61 }, {785,784,786,787,788,789,790,791,792,793} },
+	{ 2981, "Hyjal Summit", true, 20, nil, {} },
 	{ 2832, "Nightmare Grove", true, 0, nil, {3111,3112,3113,3114} },
-	{ 249, "Onyxia's Lair", true, 40, nil, {1084} },
 	{ 2856, "Scarlet Enclave", true, 0, nil, {3185,3187,3196,3186,3197,3188,3190,3189} },
 	{ 2791, "Storm Cliffs", true, 40, nil, {3027} },
+	{ 3052, "The Barrow Deeps", true, 10, nil, {} },
 	{ 2804, "The Crystal Vale", true, 0, nil, {3079} },
 	{ 2789, "The Tainted Scar", true, 40, nil, {3026} },
 }
@@ -401,7 +403,7 @@ D.ENCOUNTERS = {
 	[3495] = { "Infurnus", 3065, 0, {}, {} },
 	[3496] = { "Durgen Dirgehammer", 3065, 0, {261319}, {274286,270256,270260,270261} },
 	[3498] = { "Titanosaur", 3001, 0, {253201}, {280009,280010,280011} },
-	[3499] = { "Ravasaur Hunters", 3001, 0, {}, {} },
+	[3499] = { "Ravasaur Hunters", 3001, 0, {253214}, {250183,271972,287037,287039,287042,287043,287046} },
 	[3500] = { "Thunderhoof", 3001, 0, {261812}, {280018,280019,280020} },
 	[3501] = { "Venomridge", 3001, 0, {261813}, {280015,280016,280017} },
 	[3502] = { "Nanaya", 3001, 0, {261809}, {272028,273116,273128,280023,280024,280025} },
@@ -414,6 +416,10 @@ D.ENCOUNTERS = {
 	[3600] = { "Vitrix", 3001, 0, {272561}, {280026,280027,280028,280029,280031,280032} },
 	[3644] = { "Highland Horror", 2998, 0, {260808}, {270180} },
 	[3676] = { "Miner Johnson", 36, 0, {3586}, {5443,5444,6581} },
+	[3758] = { "Theldren", 230, 0, {16059}, {22047} },
+	[3759] = { "Isalien", 429, 0, {16097}, {21984,22046,22304,22314,22315,22345,22401,22472} },
+	[3760] = { "Jarien and Sothos", 329, 0, {16046,16101}, {21984,22046,22301} },
+	[3761] = { "Mor Grayhoof", 229, 0, {16080}, {249519,21984,22046,22306,22319,22322,22325,22398} },
 }
 
 D.PORTRAITS = {
@@ -1659,6 +1665,7 @@ D.ITEMS = {
 	[21987] = { "Incendicite of Incendius", 1, 1, 0, 0, 12, 0 },
 	[21988] = { "Ember of Emberseer", 1, 1, 0, 0, 12, 0 },
 	[22046] = { "Right Piece of Lord Valthalak's Amulet", 1, 1, 0, 0, 12, 0 },
+	[22047] = { "Top Piece of Lord Valthalak's Amulet", 1, 1, 0, 0, 12, 0 },
 	[22204] = { "Wristguards of Renown", 0, 60, 55, 9, 4, 2 },
 	[22206] = { "Bouquet of Red Roses", 2, 1, 0, 23, 4, 0 },
 	[22207] = { "Sash of the Grand Hunt", 0, 60, 55, 6, 4, 3 },
@@ -1680,12 +1687,20 @@ D.ITEMS = {
 	[22268] = { "Draconic Infused Emblem", 0, 63, 58, 12, 4, 0 },
 	[22269] = { "Shadow Prowler's Cloak", 0, 63, 58, 16, 4, 1 },
 	[22275] = { "Firemoss Boots", 0, 57, 52, 8, 4, 2 },
+	[22301] = { "Ironweave Robe", 0, 63, 58, 20, 4, 1 },
 	[22302] = { "Ironweave Cowl", 0, 63, 58, 1, 4, 1 },
 	[22303] = { "Ironweave Pants", 0, 62, 57, 7, 4, 1 },
+	[22304] = { "Ironweave Gloves", 0, 61, 56, 10, 4, 1 },
+	[22306] = { "Ironweave Belt", 0, 61, 56, 6, 4, 1 },
 	[22309] = { "Pattern: Big Bag of Enchantment", 2, 65, 0, 0, 9, 2 },
 	[22311] = { "Ironweave Boots", 0, 61, 56, 8, 4, 1 },
 	[22313] = { "Ironweave Bracers", 0, 61, 56, 9, 4, 1 },
+	[22314] = { "Huntsman's Harpoon", 0, 61, 56, 17, 2, 6 },
+	[22315] = { "Hammer of Revitalization", 0, 61, 56, 21, 2, 4 },
+	[22319] = { "Tome of Divine Right", 0, 61, 56, 23, 4, 0 },
 	[22321] = { "Heart of Wyrmthalak", 0, 61, 56, 12, 4, 0 },
+	[22322] = { "The Jaw Breaker", 0, 61, 56, 13, 2, 4 },
+	[22325] = { "Belt of the Trickster", 0, 61, 56, 6, 4, 2 },
 	[22326] = { "Amalgam's Band", 0, 63, 58, 11, 4, 0 },
 	[22331] = { "Band of the Steadfast Hero", 0, 62, 57, 11, 4, 0 },
 	[22332] = { "Blade of Necromancy", 0, 62, 57, 21, 2, 7 },
@@ -1697,6 +1712,7 @@ D.ITEMS = {
 	[22340] = { "Pendant of Celerity", 0, 63, 58, 2, 4, 0 },
 	[22342] = { "Leggings of Torment", 0, 63, 58, 7, 4, 1 },
 	[22343] = { "Handguards of Savagery", 0, 63, 58, 10, 4, 3 },
+	[22345] = { "Totem of Rebirth", 0, 62, 57, 28, 4, 9 },
 	[22354] = { "Desecrated Pauldrons", 4, 60, 60, 0, 15, 0, 9 },
 	[22355] = { "Desecrated Bracers", 4, 60, 60, 0, 15, 0, 9 },
 	[22356] = { "Desecrated Waistguard", 4, 60, 60, 0, 15, 0, 9 },
@@ -1712,8 +1728,10 @@ D.ITEMS = {
 	[22394] = { "Staff of Metanoia", 0, 62, 57, 17, 2, 10 },
 	[22395] = { "Totem of Rage", 0, 57, 52, 28, 4, 9 },
 	[22397] = { "Idol of Ferocity", 0, 57, 52, 28, 4, 8 },
+	[22398] = { "Idol of Rejuvenation", 0, 62, 57, 28, 4, 8 },
 	[22399] = { "Idol of Health", 4, 78, 60, 28, 4, 8 },
 	[22400] = { "Libram of Truth", 0, 57, 52, 28, 4, 7 },
+	[22401] = { "Libram of Hope", 0, 62, 57, 28, 4, 7 },
 	[22403] = { "Diana's Pearl Necklace", 0, 61, 56, 2, 4, 0 },
 	[22404] = { "Willey's Back Scratcher", 0, 61, 56, 21, 2, 13 },
 	[22405] = { "Mantle of the Scarlet Crusade", 0, 61, 56, 3, 4, 1 },
@@ -1726,6 +1744,7 @@ D.ITEMS = {
 	[22412] = { "Thuzadin Mantle", 0, 63, 58, 3, 4, 1 },
 	[22433] = { "Don Mauricio's Band of Domination", 0, 63, 58, 11, 4, 0 },
 	[22444] = { "Putrid Vine", 1, 1, 0, 0, 15, 0 },
+	[22472] = { "Boots of Ferocity", 0, 61, 56, 8, 4, 2 },
 	[22520] = { "The Phylactery of Kel'Thuzad", 4, 60, 60, 0, 15, 0 },
 	[22525] = { "Crypt Fiend Parts", 1, 1, 0, 0, 12, 0 },
 	[22637] = { "Primal Hakkari Idol", 3, 60, 58, 0, 15, 0 },
@@ -1845,12 +1864,14 @@ D.ITEMS = {
 	[235787] = { "Ancient Ironwood Branch", 1, 1, 0, 0, 12, 0 },
 	[238681] = { "Dusty Bag", 1, 60, 60, 0, 0, 8 },
 	[245675] = { "Gordok Inner Door Key", 1, 1, 0, 0, 13, 0 },
+	[249519] = { "Formula: Frozen Heart of the Mountain", 3, 53, 0, 0, 9, 8 },
 	[249520] = { "Formula: Molten Heart of the Mountain", 3, 53, 0, 0, 9, 8 },
 	[249521] = { "Formula: Dormant Heart of the Mountain", 3, 53, 0, 0, 9, 8 },
 	[249692] = { "Head of Varrox Bleakhoof", 1, 1, 0, 0, 12, 0 },
 	[249696] = { "Tusks of the Unbroken", 1, 1, 0, 0, 12, 0 },
 	[249697] = { "Claws of the Great Bear", 1, 1, 0, 0, 12, 0 },
 	[249698] = { "Feathered Charm Necklace", 1, 1, 47, 0, 12, 0 },
+	[250183] = { "Recipe: Prehistoric Pulled Raptor", 1, 1, 1, 0, 9, 5 },
 	[251360] = { "Plans: Veteran's Gloves", 3, 20, 0, 0, 9, 4 },
 	[251361] = { "Plans: Guard's Gloves", 3, 20, 0, 0, 9, 4 },
 	[251362] = { "Plans: Protector's Gloves", 3, 20, 0, 0, 9, 4 },
@@ -1919,6 +1940,7 @@ D.ITEMS = {
 	[271217] = { "Corpse Chopper", 0, 21, 16, 17, 2, 1 },
 	[271218] = { "Vileblood Scimitar", 0, 22, 17, 13, 2, 7 },
 	[271718] = { "Linken's Boots of Iron", 0, 38, 33, 8, 4, 3 },
+	[271972] = { "Partially Digested Journal Page", 1, 1, 0, 0, 12, 0 },
 	[272017] = { "Nefarion's Remit", 3, 60, 0, 0, 12, 0 },
 	[272018] = { "Overseer's License", 3, 60, 0, 0, 12, 0 },
 	[272019] = { "Bronzebeard Wedding Contract", 3, 60, 0, 0, 12, 0 },
@@ -2177,4 +2199,9 @@ D.ITEMS = {
 	[285960] = { "Everfrost Sample", 1, 1, 0, 0, 12, 0 },
 	[285962] = { "Gandling's Signet Ring", 1, 1, 0, 0, 12, 0 },
 	[286415] = { "Reliquary of Tyr", 4, 1, 0, 0, 12, 0, 2 },
+	[287037] = { "Shaper's Robe", 0, 60, 55, 5, 4, 1 },
+	[287039] = { "Tattered Explorer's Cuffs", 0, 60, 55, 9, 4, 2 },
+	[287042] = { "Pauldrons of the Stone Guardian", 0, 61, 56, 3, 4, 4 },
+	[287043] = { "Predaceous Band", 0, 60, 55, 11, 4, 0 },
+	[287046] = { "Pylon Poker", 0, 61, 56, 17, 2, 10 },
 }

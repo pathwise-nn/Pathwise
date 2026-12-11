@@ -76,7 +76,10 @@ test("data: every boss and item it lists exists, with the right shape", function
 		ok(type(inst[1]) == "number" and type(inst[2]) == "string" and inst[2] ~= "", "instance " .. i .. " has a map and a name")
 		ok(type(inst[3]) == "boolean", inst[2] .. ": raid or not")
 		if inst[3] then raids = raids + 1 inRaid = true else ok(not inRaid, inst[2] .. ": dungeons come before raids") end
-		ok(#inst[6] > 0, inst[2] .. " has bosses")
+		-- Every instance has bosses, but for the raids whose bosses the client
+		-- does not list yet (tools/data/loot.lua, BOSSLESS_RAIDS).
+		local bossless = inst[1] == 2981 or inst[1] == 3052
+		ok(#inst[6] > 0 or (bossless and inst[3]), inst[2] .. " has bosses")
 		for _, eid in ipairs(inst[6]) do
 			ok(D.ENCOUNTERS[eid], inst[2] .. ": boss " .. eid .. " is in ENCOUNTERS")
 			eq(D.ENCOUNTERS[eid][2], inst[1], "boss " .. eid .. "'s map")
@@ -774,4 +777,30 @@ test("browser: rounded, its cards too; a grip makes it any size, the pin keeps i
 	ok(not moved, "pinned: it stays put")
 	g.scripts.OnMouseDown(g, "LeftButton")
 	ok(not g.pwState.held, "and keeps its size")
+end)
+
+-- Forever's raids of 9 December 2026: the client has their maps but no boss
+-- rows (the bosses are kept on Forever's servers), so the data lists the
+-- raids without bosses and the drops players see fill them in.
+test("new raids: Hyjal Summit and The Barrow Deeps are listed; a boss seen there joins its raid", function()
+	local _, ns = fresh()
+	local L, B, D = ns.Loot, ns.LootBrowser, ns.LootData
+	local hyjal, barrow = L.Instance(2981), L.Instance(3052)
+	ok(hyjal and hyjal.raid and hyjal.size == 20, "Hyjal Summit: a 20-player raid")
+	ok(barrow and barrow.raid and barrow.size == 10, "The Barrow Deeps: a 10-player raid")
+	eq(#hyjal.encounters, 0, "no bosses in the data yet")
+	ok(not L.Instance(169), "the client's unused Emerald Dream map stays out")
+	B.Show()
+	ok(B.SelectInstance(2981), "a raid with no bosses can be chosen")
+	ok(B.IsShown(), "and the browser still shows")
+	-- A boss of the new raid, seen in game (Learn.lua records its map).
+	local seen = ns.Data("seen")
+	seen[990001] = { name = "A Barrow Boss", map = 3052, instance = "The Barrow Deeps", raid = true, kills = 1, items = { [17966] = 1 }, npcs = {} }
+	L.Rebuild()
+	local inst = L.Instance(3052)
+	eq(inst.encounters[1], 990001, "the seen boss joins The Barrow Deeps")
+	eq(inst.name, "The Barrow Deeps", "the data's instance, not a learned one")
+	ok(not inst.learned)
+	ok(B.SelectBoss(990001), "and can be opened")
+	ok(D.ENCOUNTERS[1084], "Onyxia is still Onyxia's Lair's boss")
 end)

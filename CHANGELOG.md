@@ -6,6 +6,31 @@ that version's section.
 
 ## Unreleased
 
+### Forever's new raids (9 December): what the sources have so far
+- Pathwise Loot lists **Hyjal Summit** (20 players) and **The Barrow
+  Deeps** (10 players) among the raids. Forever's client has their maps but
+  not their bosses (the bosses are kept on the server), and QuestieDB has
+  no Barrow Deeps yet, so they start without bosses: kill a boss there with
+  Pathwise Loot on and it appears under its raid, with every drop you see.
+- Pathwise Loot from the raid patch's client (build 1.60.1.71346): the four
+  Dungeon Set summons (Theldren, Isalien, Jarien and Sothos, Mor Grayhoof)
+  with their drops, and The Shaper's Terrace's loot and levels.
+- **Onyxia's Lair** is in the guide's dungeons and raids for your level
+  (level 60, its entrance in Dustwallow Marsh, its attunement quest). It was
+  left out before: QuestieDB has only Onyxia and her whelps in it, too few
+  monsters for the old rule.
+- Pathwise Encounters: a boss it does not know, fought in a raid-sized
+  group (10 or more), is a raid fight: its header, time, kill or wipe line
+  and pull history, even with the header for other bosses off. The game's
+  own encounter timeline shows as before. No timers of Pathwise's own for
+  the new raids yet: there is no source for their abilities.
+- Quest data from QuestieDB's newest Forever data (commit fd2269f, 10
+  December): 5 new quests (The Shaper's Terrace's weeklies and Field of
+  Honor week 5), level fixes for 157 quests (most of them warlock quests),
+  and The Shaper's Terrace as a level-60 instance. No route quest lost and
+  no new route audit finding.
+- Not checked in game.
+
 ## 0.3.28 (2026-12-07)
 
 ### Pathwise Heal: role icons
