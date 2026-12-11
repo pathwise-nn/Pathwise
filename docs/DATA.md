@@ -94,6 +94,10 @@ Levels are the 10th to 90th percentile of the monsters' levels; a raid has
 three or more monsters above level 62. Entrances QuestieDB marks as
 unverified on Forever keep that mark, and the guide says so.
 
+A raid whose monsters in the data are all raid bosses (above level 62:
+Onyxia's Lair, Onyxia and her whelps) is kept as a level-60 raid
+(`levelsFrom = "bosses"`); the other rules need eight monsters with levels.
+
 ## Pathwise Loot's data
 
 `npm run loot` builds `Pathwise_Loot/Data/Loot.lua` from the same QuestieDB

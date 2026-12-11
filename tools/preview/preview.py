@@ -323,6 +323,7 @@ HEAL_PROFILES = """
 KIT_SCENES = {
     "ui-options": ("PathwiseUI", 'SlashCmdList.PATHWISEUI("")'),
     "loot-browser": ("Pathwise_Loot", "ns.LootBrowser.Show()"),
+    "loot-raids": ("Pathwise_Loot", 'ns.LootBrowser.Show() ns.LootBrowser.Contents("raid")'),
     "loot-options": ("Pathwise_Loot", 'SlashCmdList.PATHWISELOOT("options")'),
     "heal-options": ("Pathwise_Heal", 'SlashCmdList.PATHWISEHEAL("")'),
     "encounters-options": ("Pathwise_Encounters", 'SlashCmdList.PATHWISEENCOUNTERS("")'),

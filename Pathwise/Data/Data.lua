@@ -21879,9 +21879,9 @@ D.gear = {
 [17047]={0,30,4,1,{1035,},},
 [17050]={47,52,4,1,nil,{8217,},},
 [17061]={53,58,4,1,nil,nil,nil,true,},
-[17064]={60,71,4,0,nil,{10184,},},
-[17068]={60,75,2,0,nil,{10184,},},
-[17075]={60,74,2,7,nil,{10184,},},
+[17064]={60,71,4,0,nil,{10184,},nil,nil,2159,},
+[17068]={60,75,2,0,nil,{10184,},nil,nil,2159,},
+[17075]={60,74,2,7,nil,{10184,},nil,nil,2159,},
 [17076]={60,77,2,8,nil,{11502,},nil,nil,2717,},
 [17082]={60,74,4,0,nil,{11502,},nil,nil,2717,},
 [17104]={60,76,2,1,nil,{11502,},nil,nil,2717,},
@@ -26811,7 +26811,7 @@ D.gear = {
 [289303]={1,40,2,2,nil,{278256,},},
 [290333]={45,48,2,3,{89013,91608,},},
 }
--- dungeons[areaId] = { name, levels = { low, high }, levelsFrom = "monsters" | "quests", quests = { ids }, raid,
+-- dungeons[areaId] = { name, levels = { low, high }, levelsFrom = "monsters" | "quests" | "bosses", quests = { ids }, raid,
 --   entrances = { { uiMap, x, y, unverified }, ... } (verified first), monsters, unverified (every entrance) }
 D.dungeons = {
 [209]={["entrances"]={{1421,44.8,67.8,},},["levels"]={19,25,},["levelsFrom"]="monsters",["monsters"]=26,["name"]="Shadowfang Keep",["quests"]={1013,1014,1098,},},
@@ -26832,6 +26832,7 @@ D.dungeons = {
 [2017]={["entrances"]={{1423,26.52,10.36,},{1423,41.45,17.74,},{1423,43.5,19.4,true,},},["levels"]={56,61,},["levelsFrom"]="monsters",["monsters"]=58,["name"]="Stratholme",["quests"]={5122,5125,5212,5213,5214,5243,5251,5262,5263,5282,5463,5848,6163,8945,8968,8991,},},
 [2057]={["entrances"]={{1422,69.7,73.2,},},["levels"]={58,61,},["levelsFrom"]="monsters",["monsters"]=42,["name"]="Scholomance",["quests"]={4771,5341,5343,5382,5384,5466,5515,5529,5531,5582,8969,8992,},},
 [2100]={["entrances"]={{1443,29.1,62.5,},},["levels"]={43,50,},["levelsFrom"]="monsters",["monsters"]=36,["name"]="Maraudon",["quests"]={7028,7029,7041,7044,7046,7064,7065,7066,7067,7068,7070,93404,96776,},},
+[2159]={["entrances"]={{1445,52.6,76.8,},},["levels"]={60,60,},["levelsFrom"]="bosses",["monsters"]=2,["name"]="Onyxia's Lair",["quests"]={7509,},["raid"]=true,},
 [2437]={["entrances"]={{1454,52.6,49,},},["levels"]={13,16,},["levelsFrom"]="monsters",["monsters"]=11,["name"]="Ragefire Chasm",["quests"]={5722,5723,5724,5725,5728,5761,},},
 [2557]={["entrances"]={{1444,59.2,45.1,},{1444,60.3,30.2,},{1444,62.5,24.9,},{1444,64.8,30.2,},},["levels"]={56,60,},["levelsFrom"]="monsters",["monsters"]=67,["name"]="Dire Maul",["quests"]={1193,1318,5518,5519,5525,5528,7429,7441,7461,7462,7481,7482,7483,7484,7485,7488,7489,7492,7494,7498,7499,7500,7501,7502,7503,7504,7505,7506,7507,7508,[31]=7703,[32]=7877,[33]=8948,[34]=8949,[35]=8950,[36]=8967,[37]=8990,[38]=84555,[39]=98685,},},
 [2677]={["entrances"]={{1427,34.8,85.3,},{1428,29.4,38.3,},},["levels"]={60,62,},["levelsFrom"]="monsters",["monsters"]=25,["name"]="Blackwing Lair",["quests"]={8288,8730,},["raid"]=true,},

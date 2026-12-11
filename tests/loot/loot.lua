@@ -76,7 +76,10 @@ test("data: every boss and item it lists exists, with the right shape", function
 		ok(type(inst[1]) == "number" and type(inst[2]) == "string" and inst[2] ~= "", "instance " .. i .. " has a map and a name")
 		ok(type(inst[3]) == "boolean", inst[2] .. ": raid or not")
 		if inst[3] then raids = raids + 1 inRaid = true else ok(not inRaid, inst[2] .. ": dungeons come before raids") end
-		ok(#inst[6] > 0, inst[2] .. " has bosses")
+		-- Every instance has bosses (a raid of tools/data/loot.lua's NEW_RAIDS
+		-- may be listed before a client build has its boss rows).
+		local new = inst[1] == 2981 or inst[1] == 3052
+		ok(#inst[6] > 0 or (new and inst[3]), inst[2] .. " has bosses")
 		for _, eid in ipairs(inst[6]) do
 			ok(D.ENCOUNTERS[eid], inst[2] .. ": boss " .. eid .. " is in ENCOUNTERS")
 			eq(D.ENCOUNTERS[eid][2], inst[1], "boss " .. eid .. "'s map")
@@ -774,4 +777,30 @@ test("browser: rounded, its cards too; a grip makes it any size, the pin keeps i
 	ok(not moved, "pinned: it stays put")
 	g.scripts.OnMouseDown(g, "LeftButton")
 	ok(not g.pwState.held, "and keeps its size")
+end)
+
+-- Forever's raids of 9 December 2026: the client (build 1.60.1.71427) lists
+-- their bosses but not their drops or size (tools/data/loot.lua, NEW_RAIDS);
+-- the drops players see fill them in, under the game's own encounter id.
+test("new raids: Hyjal Summit and The Barrow Deeps are listed; drops seen there join their boss", function()
+	local _, ns = fresh()
+	local L, B, D = ns.Loot, ns.LootBrowser, ns.LootData
+	local hyjal, barrow = L.Instance(2981), L.Instance(3052)
+	ok(hyjal and hyjal.raid and hyjal.size == 20, "Hyjal Summit: a 20-player raid")
+	ok(barrow and barrow.raid and barrow.size == 10, "The Barrow Deeps: a 10-player raid")
+	eq(#hyjal.encounters, 13, "Hyjal Summit's 13 bosses")
+	eq(#barrow.encounters, 9, "The Barrow Deeps' 9 bosses")
+	eq(D.ENCOUNTERS[3484][1], "Amethrax")
+	ok(not L.Instance(169), "the client's unused Emerald Dream map stays out")
+	B.Show()
+	ok(B.SelectInstance(2981), "a raid with no known drops can be chosen")
+	ok(B.IsShown(), "and the browser still shows")
+	-- A drop seen in game (Learn.lua records it under the encounter id).
+	local seen = ns.Data("seen")
+	seen[3484] = { name = "Amethrax", map = 3052, kills = 1, items = { [17966] = 1 }, npcs = {} }
+	L.Rebuild()
+	local inst = L.Instance(3052)
+	eq(#inst.encounters, 9, "no extra boss: the drop joins Amethrax")
+	ok(B.SelectBoss(3484), "and can be opened")
+	ok(D.ENCOUNTERS[1084], "Onyxia is still Onyxia's Lair's boss")
 end)

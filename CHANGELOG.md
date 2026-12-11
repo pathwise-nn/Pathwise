@@ -19,6 +19,27 @@ that version's section.
 - Profiles belong to the character, like the clicks always have.
 - Not yet checked in game.
 
+### Forever's new raids
+- Pathwise Loot: Hyjal Summit is listed as a 20-player raid and The Barrow
+  Deeps as a 10-player one (the client says 0 players; the sizes are from
+  Blizzard's raid announcement). Their bosses are listed, but not their
+  drops: Forever keeps those on its servers. Kill a boss there with Pathwise
+  Loot on and every drop you see is listed under it.
+- Pathwise: **Onyxia's Lair** is in the guide's dungeons and raids for your
+  level (level 60, its entrance in Dustwallow Marsh, its attunement quest).
+  It was left out before: QuestieDB has only Onyxia and her whelps in it,
+  too few monsters for the old rule.
+- Pathwise Encounters: a boss it doesn't know, fought in a raid-sized group
+  (10 or more), is a raid fight: its header, time, kill or wipe line and
+  pull history, even with the header for other bosses off. The game's own
+  encounter timeline shows as before. No timers of Pathwise's own for the
+  new raids yet: there is no source for their abilities.
+- Pathwise Gear on its own (without Pathwise): quest rewards from 692
+  quests for one faction's races show in Best in Slot (Level) again. Gear's
+  copy of the data had their race lists broken (a number too big for the
+  tool that built it), which hid them from every race but Forever's new ones.
+- Not checked in game.
+
 ## 0.3.31 (2026-12-17)
 
 ### Pathwise Heal: buffs and debuffs stay on in a fight
