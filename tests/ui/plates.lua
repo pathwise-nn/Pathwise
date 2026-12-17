@@ -100,3 +100,29 @@ test("nameplates: friendly plates optional, switched off, options page", functio
 	ns.Config.Show("plates")
 	ok(contains(stub.texts(), "Pathwise nameplates"))
 end)
+
+test("nameplates: in a fight a cast event's unit may be secret; the plate's own listener still ends its cast bar", function()
+	local stub, ns = fresh()
+	ns.Set("plates.castbars", true)
+	stub.addPlate("nameplate1", gnoll(stub))
+	stub.addPlate("nameplate2", gnoll(stub))
+	stub.fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+	stub.fire("NAME_PLATE_UNIT_ADDED", "nameplate2")
+	local f1, f2 = ns.Plates.plates.nameplate1, ns.Plates.plates.nameplate2
+	stub.casts.nameplate1 = { name = "Fireball", texture = 135812, start = 1000, finish = 3500 }
+	stub.fire("UNIT_SPELLCAST_START", "nameplate1")
+	ok(f1.castbar.shown, "casting")
+	ok(not f2.castbar.shown, "another plate's event, by its plain unit, isn't this one's")
+	-- The cast ends; the game sends the event with a secret unit.
+	stub.casts.nameplate1 = nil
+	stub.fire("UNIT_SPELLCAST_STOP", stub.Secret("nameplate1"))
+	ok(f1.castbar.pwEnding, "ending")
+	stub.advance(0.5)
+	ok(not f1.castbar.shown, "ended")
+	-- Gone with its plate: no more events.
+	stub.fire("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+	stub.casts.nameplate1 = { name = "Fireball", texture = 135812, start = 1000, finish = 3500 }
+	stub.fire("UNIT_SPELLCAST_START", "nameplate1")
+	ok(not f1.castbar.shown, "a removed plate stays quiet")
+	stub.casts.nameplate1 = nil
+end)

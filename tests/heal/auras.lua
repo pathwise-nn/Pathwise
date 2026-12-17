@@ -457,3 +457,204 @@ test("in a fight: data that can't be used at all counts as refused", function()
 	end)
 	done()
 end)
+
+-- Blizzard's aura containers (Forever 1.60) ----------------------------------
+
+-- A fake of Blizzard's custom aura containers: each records its groups and
+-- slots, and dresses one button per group the way the game does (the
+-- group's initializeFrame, on a button of the container's).
+local function withBoxes(auras, refuse)
+	local base = setup(auras)
+	return function(s)
+		base(s)
+		s.boxes = {}
+		AuraContainerInbound = {}
+		AuraContainerSortMethod = { Default = 0, BigDefensive = 1, UnitFrameDebuff = 2, Expiration = 4 }
+		Enum.LuaCurveType = { Linear = 0, Step = 1 }
+		Enum.DurationTextBindingProperty = { RemainingDuration = 0 }
+		Enum.CustomAuraButtonDispelTypeTextureStyle = { Border = 0, BorderWithIcon = 1, Icon = 2, PreserveAsset = 3, CustomAsset = 4 }
+		CreateColor = function(r, g, b, a) return { r, g, b, a } end
+		C_CurveUtil = { CreateColorCurve = function()
+			local c = { points = {} }
+			function c:SetType(t) self.type = t end
+			function c:AddPoint(x, y) self.points[#self.points + 1] = { x, y } end
+			return c
+		end }
+		local make = CreateFrame
+		CreateFrame = function(kind, name, parent, template)
+			if kind ~= "AuraContainer" then return make(kind, name, parent, template) end
+			if refuse then error("AuraContainer: not allowed") end
+			assert(template == "CustomAuraContainerTemplate", "the addon template")
+			local c = make("Frame", name, parent)
+			c.groups, c.slots = {}, {}
+			local function button(opts)
+				local btn = make("Button", nil, c)
+				btn.calls, btn.dispel = {}, {}
+				for _, m in ipairs({ "SetIcon", "SetApplicationCount", "SetDurationText", "SetDurationCooldown", "EnableMouse" }) do
+					btn[m] = function(_, ...) btn.calls[m] = { ... } end
+				end
+				btn.AddDispelTypeTexture = function(_, tex, o) btn.dispel[#btn.dispel + 1] = { tex, o } end
+				if opts and opts.initializeFrame then opts.initializeFrame(btn) end
+				return btn
+			end
+			function c:AddAuraGroup(key, filter, opts) self.groups[key] = { filter = filter, opts = opts, button = button(opts) } end
+			function c:AddAuraSlot(key, filter, opts) self.slots[key] = { filter = filter, opts = opts, button = button(opts) } return self.slots[key].button end
+			function c:SetFlowLayoutAnchorPoint(p) self.flow = p end
+			function c:SetFlowLayoutGrowthDirection(h, v) self.grow = { h, v } end
+			function c:SetUnit(u) self.unit = u end
+			function c:SetEnabled(on) self.enabled = on end
+			s.boxes[#s.boxes + 1] = c
+			return c
+		end
+	end
+end
+
+-- This frame's containers, by where they grow from.
+local function boxesOf(stub, b)
+	local out = {}
+	for _, c in ipairs(stub.boxes) do
+		local p = c.parent
+		while p and p ~= b do p = p.parent end
+		if p == b then out[c.flow] = c end
+	end
+	return out
+end
+
+test("in a fight: Blizzard's containers draw every row, made out of combat; ours step aside, back after", function()
+	local stub, ns = fresh(withBoxes({
+		[HOTS] = { { auraInstanceID = 1, icon = 135953, duration = 15, expirationTime = 12 } },
+		["HARMFUL|RAID"] = { { auraInstanceID = 11, icon = 136139, dispelName = "Curse" } },
+	}))
+	local H = ns.Heal
+	ns.Set("heal.enabled", true)
+	local b = frame(ns, "party1")
+	local box = boxesOf(stub, b)
+	local buffs, removable, other = box.TOPRIGHT, box.BOTTOMLEFT, box.BOTTOMRIGHT
+	ok(buffs and removable and other, "three containers, made with the frame")
+	ok(not buffs.shown and not buffs.enabled, "hidden between fights")
+	ok(b.buffs[1].shown and b.removable[1].shown, "our rows between fights: the cleanse click")
+	fight(stub, function()
+		for _, c in ipairs({ buffs, removable, other }) do
+			ok(c.shown and c.enabled, "shown and on in the fight")
+			eq(c.unit, "party1", "following the frame's unit")
+		end
+		ok(not b.buffs[1].shown and not b.removable[1].shown, "ours hidden: no doubles")
+		eq(b.removable[1]:GetAttribute("type1"), nil, "our click spell cleared before the lockdown")
+		ok(not b.dispel.edges[1].shown, "the container colors the edge")
+		ok(not gameAnchor(stub, b), "no private aura anchor")
+		ok(not H.GameBuffs())
+		-- An aura changes: the same containers, untouched.
+		H.Update(b)
+		eq(#stub.boxes, 3, "no new containers each update")
+		local report = table.concat(H.AuraReport(), "\n")
+		ok(report:find("Blizzard's aura containers, on 1 frame", 1, true), report)
+	end)
+	ok(not buffs.shown and buffs.enabled == false, "hidden and off after the fight")
+	ok(b.buffs[1].shown and b.removable[1].shown, "ours again")
+	done()
+end)
+
+test("containers: buffs top right, yours (HoTs first) and a big defensive; debuffs by type, bottom", function()
+	local stub, ns = fresh(withBoxes({}))
+	ns.Set("heal.enabled", true)
+	local b = frame(ns, "party1")
+	local box = boxesOf(stub, b)
+	local buffs, removable, other = box.TOPRIGHT, box.BOTTOMLEFT, box.BOTTOMRIGHT
+	-- Buffs: grow left from the top right.
+	eq(buffs.grow[1], -1) eq(buffs.grow[2], -1)
+	local mine, def = buffs.groups.mine, buffs.groups.defensive
+	eq(mine.filter, "HELPFUL|PLAYER|RAID")
+	eq(mine.opts.maxFrameCount, 3)
+	eq(mine.opts.sortMethod, 4, "soonest to end first: HoTs lead")
+	eq(mine.opts.layout.elementWidth, 14)
+	eq(def.filter, "HELPFUL|BIG_DEFENSIVE|!PLAYER", "someone else's: yours are above")
+	eq(def.opts.maxFrameCount, 1)
+	-- A buff button: icon, stacks, the time left, and no mouse.
+	local bb = mine.button
+	ok(bb.calls.SetIcon and bb.calls.SetApplicationCount, "icon and stacks")
+	eq(bb.calls.EnableMouse[1], false, "clicks and hover keys reach the frame")
+	eq(bb.w, 14)
+	local t = bb.calls.SetDurationText
+	ok(t and t[1].hasFont, "a timer, with a font")
+	local curve = t[2].textColor.curve
+	eq(curve.type, 1, "a step curve")
+	eq(#curve.points, 3)
+	eq(curve.points[1][1], 0) eq(curve.points[2][1], 3, "red for the last 3 seconds")
+	eq(curve.points[3][1], 61) eq(curve.points[3][2][4], 0, "hidden before its last minute")
+	-- Removable debuffs: bottom left, growing right, the type's border and icon.
+	eq(removable.grow[1], 1) eq(removable.grow[2], 1)
+	local rm = removable.groups.removable
+	eq(rm.filter, "HARMFUL|RAID", "the ones you can remove")
+	eq(rm.opts.maxFrameCount, 3)
+	eq(rm.button.dispel[1][2].style, 1, "border with the type's corner icon")
+	ok(rm.button.calls.SetDurationCooldown, "a countdown")
+	eq(rm.button.calls.EnableMouse[1], false)
+	-- The frame's edge: a slot, four sides colored by the type.
+	local slot = removable.slots.dispel
+	eq(slot.filter, "HARMFUL|RAID")
+	eq(#slot.button.dispel, 4, "four sides")
+	eq(slot.button.dispel[1][2].style, 3, "colored by the game")
+	eq(slot.button.w, 1, "a 1x1 button: the frame keeps the mouse")
+	-- Other debuffs: bottom right, their type's border.
+	local ot = other.groups.other
+	eq(ot.filter, "HARMFUL|!RAID")
+	eq(ot.opts.maxFrameCount, 2)
+	eq(ot.button.dispel[1][2].style, 0, "the type's border")
+	done()
+end)
+
+test("containers: settings make new ones; hots only, no debuffs, no timers", function()
+	local stub, ns = fresh(withBoxes({}))
+	local H = ns.Heal
+	ns.Set("heal.enabled", true)
+	local b = frame(ns, "party1")
+	ns.Set("heal.buffs", false)
+	ns.Set("heal.debuffs", false)
+	ns.Set("heal.timers", false)
+	H.AuraSettingChanged("heal.timers")
+	local buffs = b.pwBoxes.buffs
+	eq(buffs.groups.mine.filter, HOTS, "only your HoTs")
+	ok(not buffs.groups.defensive, "no big defensives")
+	ok(not buffs.groups.mine.button.calls.SetDurationText, "no times")
+	ok(not b.pwBoxes.other, "no other debuffs")
+	local rm = b.pwBoxes.removable
+	ok(rm and not rm.groups.removable and rm.slots.dispel, "only the edge")
+	-- Everything off: no containers, our (empty) rows.
+	ns.Set("heal.hots", false)
+	ns.Set("heal.dispel", false)
+	H.AuraSettingChanged("heal.dispel")
+	ok(not b.pwBoxes, "none")
+	done()
+end)
+
+test("in a fight: a frame that gets a new person, its containers follow", function()
+	local stub, ns = fresh(withBoxes({}))
+	local H = ns.Heal
+	ns.Set("heal.enabled", true)
+	stub.units.party2 = { name = "Ember", class = "MAGE", player = true, health = 500, max = 1000 }
+	local b = frame(ns, "party1")
+	fight(stub, function()
+		eq(b.pwBoxes.buffs.unit, "party1")
+		H.SetUnit(b, "party2")
+		eq(b.pwBoxes.buffs.unit, "party2")
+		eq(b.pwBoxes.other.unit, "party2")
+	end)
+	done()
+end)
+
+test("in a fight: a client that refuses the containers gets the private aura anchor", function()
+	local stub, ns = fresh(withBoxes({
+		[HOTS] = { { auraInstanceID = 1, icon = 135953, duration = 15, expirationTime = 12 } },
+	}, true))
+	local H = ns.Heal
+	ns.Set("heal.enabled", true)
+	local b = frame(ns, "party1")
+	ok(not b.pwBoxes, "none made")
+	fight(stub, function()
+		ok(gameAnchor(stub, b), "the game's row instead")
+		ok(b.buffs[1].shown, "and our buff row")
+		local report = table.concat(H.AuraReport(), "\n")
+		ok(report:find("containers refused", 1, true), report)
+	end)
+	done()
+end)

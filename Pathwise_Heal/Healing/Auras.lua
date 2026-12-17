@@ -10,7 +10,9 @@
 -- In a fight Forever makes aura data secret (SecretWhenUnitAuraRestricted):
 -- an addon can still list the auras and hand their icons to the game
 -- (Texture:SetTexture takes secret values), but can't compare them or read
--- their times. So in a fight:
+-- their times. So in a fight Blizzard's aura containers draw the same rows,
+-- times, dispel types and all (see "Blizzard's aura containers" below).
+-- A client without them falls back to this:
 --   * the buff row stays ours: your HoTs (the RAID_IN_COMBAT filter) and big
 --     defensives, icons only, unless the game leaves the time readable. The
 --     game's own container shows buffs by its raid-frame rules
@@ -173,6 +175,8 @@ function H.PlaceAuras(b)
 		ic:ClearAllPoints()
 		ic:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3 - (i - 1) * (ds + 1), y)
 	end
+	-- The fight's containers, made now, out of combat (H.Boxes).
+	if H.CanBox() then pcall(H.Boxes, b) pcall(H.PlaceBoxes, b) end
 end
 
 ---------------------------------------------------------------------------
@@ -232,6 +236,255 @@ function H.AttachGame(b)
 	if ok and id then b.pwAnchor, b.pwAnchorUnit, b.pwAnchorBuffs = id, unit, buffs return true end
 	return false
 end
+
+---------------------------------------------------------------------------
+-- Blizzard's aura containers, in a fight
+--
+-- Forever 1.60 has Blizzard's custom aura containers (Blizzard_AuraContainer,
+-- CustomAuraContainerTemplate: the "Aura Container API" for addons). We say
+-- which auras (a filter, a sort, how many) and dress each button once, when
+-- the game makes it; the game fills them in, secret data and all. So in a
+-- fight every row stays as between fights:
+--   * buffs top right: yours (HoTs first: they end soonest), with the time
+--     left in their last minute, red for the last 3 seconds; then a big
+--     defensive someone else put on them;
+--   * the debuffs you can remove bottom left, with the game's border and
+--     corner icon for their type (Magic, Curse, Disease, Poison), and the
+--     frame's edge in that type's color;
+--   * the other debuffs bottom right, their type's border too.
+-- Nothing of these takes the mouse: your clicks and hover keys still reach
+-- the frame. A client without the containers (or one that refuses them)
+-- gets the rows below and the private aura anchor instead.
+---------------------------------------------------------------------------
+
+local SORT_DEFAULT, SORT_EXPIRATION = 0, 4 -- AuraContainerSortMethod (Blizzard_AuraContainerShared.lua)
+local function sortMethod(key, fallback)
+	local s = AuraContainerSortMethod
+	return (type(s) == "table" and s[key]) or fallback
+end
+
+function H.CanBox() return type(AuraContainerInbound) == "table" and type(CreateFrame) == "function" end
+
+-- What a frame's containers were made for: other settings mean new ones.
+local function boxSettings()
+	return table.concat({ tostring(ns.Get("heal.hots") and true), tostring(ns.Get("heal.buffs") and true),
+		tostring(ns.Get("heal.debuffs") and true), tostring(ns.Get("heal.dispel") and true),
+		tostring(ns.Get("heal.timers") and true), H.BuffSize(), H.DebuffSize() }, ",")
+end
+
+-- Each step of dressing a button on its own: one the game refuses doesn't
+-- cost the rest (the game reports errors in these callbacks to the player).
+local function try(fn, ...) return pcall(fn, ...) end
+
+-- The time left on a buff: shown in its last minute, red for its last 3
+-- seconds (a color curve the game evaluates on the secret time).
+local timerOptions
+local function buffTimer()
+	if timerOptions ~= nil then return timerOptions or nil end
+	timerOptions = false
+	local ok, opts = pcall(function()
+		local curve = C_CurveUtil.CreateColorCurve()
+		curve:SetType(Enum.LuaCurveType.Step)
+		local warn, text = T.Color("error"), T.Color("text")
+		curve:AddPoint(0, CreateColor(warn[1], warn[2], warn[3], 1))
+		curve:AddPoint(3, CreateColor(text[1], text[2], text[3], 1))
+		curve:AddPoint(H.TIMER_FROM + 1, CreateColor(text[1], text[2], text[3], 0))
+		local o = { textColor = { curve = curve, property = Enum.DurationTextBindingProperty.RemainingDuration } }
+		-- "12s", "1m": one unit, no space, to fit an icon.
+		local f = C_StringUtil and C_StringUtil.CreateSecondsFormatter and C_StringUtil.CreateSecondsFormatter()
+		if f then
+			try(f.SetDefaultAbbreviation, f, Enum.SecondsFormatterAbbreviation.OneLetter)
+			try(f.SetStripIntervalWhitespace, f, true)
+			try(f.SetDesiredUnitCount, f, 1)
+			try(f.SetMinInterval, f, Enum.SecondsFormatterInterval.Seconds)
+			try(f.SetCanRoundUpLastUnit, f, true)
+			o.textFormatter = f
+		end
+		return o
+	end)
+	if ok and opts then timerOptions = opts end
+	return timerOptions or nil
+end
+
+-- Dressing runs inside the game's call (errors there reach the player as
+-- Lua errors): all of it under pcall, each step on its own so one the game
+-- refuses doesn't cost the rest.
+local function dressing(fn)
+	return function(btn) pcall(fn, btn) end
+end
+
+-- A button the game made: an icon, its stack count, and (`timer`) the time
+-- left; `dispel`, the game's border for its dispel type.
+local function dress(size, timer, dispel)
+	return dressing(function(btn)
+		try(btn.EnableMouse, btn, false) -- clicks and hover keys go to the frame
+		try(btn.SetSize, btn, size, size)
+		local ic = btn:CreateTexture(nil, "ARTWORK")
+		ic:SetAllPoints()
+		try(ic.SetTexCoord, ic, 0.08, 0.92, 0.08, 0.92)
+		try(btn.SetIcon, btn, ic)
+		local count = btn:CreateFontString(nil, "OVERLAY", nil, 7)
+		count:SetPoint("BOTTOMRIGHT", 1, -1)
+		T.BarText(count, "small", 8)
+		try(btn.SetApplicationCount, btn, count)
+		if dispel then
+			local border = btn:CreateTexture(nil, "OVERLAY", nil, 5)
+			border:SetAllPoints()
+			try(btn.AddDispelTypeTexture, btn, border, { style = dispel })
+		end
+		if timer == "text" and buffTimer() then
+			local t = btn:CreateFontString(nil, "OVERLAY", nil, 7)
+			t:SetPoint("CENTER", btn, "CENTER", 1, 0)
+			T.BarText(t, "small", math.max(8, math.floor(size * 0.64 + 0.5)))
+			try(btn.SetDurationText, btn, t, buffTimer())
+		elseif timer == "swipe" then
+			local ok, cd = pcall(CreateFrame, "Cooldown", nil, btn, "CooldownFrameTemplate")
+			if ok and cd then
+				cd:SetAllPoints()
+				try(cd.SetReverse, cd, true)
+				try(cd.SetDrawEdge, cd, false)
+				try(cd.SetHideCountdownNumbers, cd, false)
+				try(btn.SetDurationCooldown, btn, cd)
+			end
+		end
+		try(btn.SetHideTooltipInCombat, btn, true)
+	end)
+end
+
+-- The frame's edge, in the color of the first debuff you can remove: an
+-- aura slot (one aura, the game's pick) with a 1x1 button in the corner and
+-- four edges of its own drawn around the frame.
+local function dispelEdge(b)
+	local style = enumValue("CustomAuraButtonDispelTypeTextureStyle", "PreserveAsset", 3) -- the game only colors it
+	return dressing(function(btn)
+		try(btn.EnableMouse, btn, false)
+		try(btn.SetSize, btn, 1, 1)
+		btn:ClearAllPoints()
+		btn:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+		local function side(p1, p2, w, h)
+			local t = btn:CreateTexture(nil, "OVERLAY", nil, 6)
+			t:SetColorTexture(1, 1, 1, 1)
+			t:SetPoint(p1, b, p1, 0, 0)
+			t:SetPoint(p2, b, p2, 0, 0)
+			if w then t:SetWidth(w) else t:SetHeight(h) end
+			try(btn.AddDispelTypeTexture, btn, t, { style = style })
+		end
+		side("TOPLEFT", "TOPRIGHT", nil, 2)
+		side("BOTTOMLEFT", "BOTTOMRIGHT", nil, 2)
+		side("TOPLEFT", "BOTTOMLEFT", 2, nil)
+		side("TOPRIGHT", "BOTTOMRIGHT", 2, nil)
+	end)
+end
+
+-- Where each container grows from (they size themselves to their icons).
+local BOXES = { "buffs", "removable", "other" }
+local BOX_POINT = { buffs = "TOPRIGHT", removable = "BOTTOMLEFT", other = "BOTTOMRIGHT" }
+
+-- One container. Its state is kept on b.pwBoxes, not on the game's object.
+local function newBox(b, key, h, v)
+	local c = CreateFrame("AuraContainer", nil, b.auraLayer or b, "CustomAuraContainerTemplate")
+	assert(c and c.AddAuraGroup, "no aura container")
+	c:Hide()
+	c:SetFlowLayoutAnchorPoint(BOX_POINT[key])
+	c:SetFlowLayoutGrowthDirection(h, v)
+	return c
+end
+
+local function eachBox(b, fn)
+	local x = b.pwBoxes
+	if not x then return end
+	for _, key in ipairs(BOXES) do if x[key] then fn(x[key], key, x) end end
+end
+
+function H.PlaceBoxes(b)
+	local y = (ns.Get("heal.mana") and 5 or 1) + 2
+	local at = { buffs = { -3, -3 }, removable = { 3, y }, other = { -3, y } }
+	eachBox(b, function(c, key)
+		local p = BOX_POINT[key]
+		c:ClearAllPoints()
+		c:SetPoint(p, b, p, at[key][1], at[key][2])
+	end)
+end
+
+function H.HideBoxes(b)
+	eachBox(b, function(c) pcall(c.SetEnabled, c, false) c:Hide() end)
+	if b.pwBoxes then b.pwBoxes.unit = nil end
+end
+
+-- This frame's containers, made (again) for the current settings; nil when
+-- the client has none or refused them (the rows below and the private aura
+-- anchor take over). Made out of combat when it can (H.PlaceAuras): the
+-- game makes ten buttons per group up front.
+function H.Boxes(b)
+	if not (H.CanBox() and b.auraLayer) then return nil end
+	local want = boxSettings()
+	if b.pwBoxes and b.pwBoxes.settings == want then return b.pwBoxes end
+	if b.pwBoxFailed == want then return nil end
+	H.HideBoxes(b)
+	b.pwBoxes = nil
+	local hots, buffs = ns.Get("heal.hots"), ns.Get("heal.buffs")
+	local debuffs, dispel, timers = ns.Get("heal.debuffs"), ns.Get("heal.dispel"), ns.Get("heal.timers")
+	if not (hots or buffs or debuffs or dispel) then return nil end
+	local bs, ds = H.BuffSize(), H.DebuffSize()
+	local F = AnchorUtil and AnchorUtil.FlowDirection or { Left = -1, Right = 1, Up = 1, Down = -1 }
+	local made = {}
+	local ok, err = pcall(function()
+		if hots or buffs then
+			local c = newBox(b, "buffs", F.Left, F.Down)
+			made.buffs = c
+			local layout = { elementSpacing = 1, groupSpacing = 1, elementWidth = bs, elementHeight = bs }
+			-- Yours, soonest to end first: HoTs lead. Only HoTs with buffs off.
+			local mine = (hots and not buffs) and H.HOT_FILTER or "HELPFUL|PLAYER|RAID"
+			c:AddAuraGroup("mine", mine, { maxFrameCount = H.MAX_BUFFS, sortMethod = sortMethod("Expiration", SORT_EXPIRATION),
+				layout = layout, initializeFrame = dress(bs, timers and "text") })
+			if buffs then -- someone else's big defensive (yours are in the group above)
+				c:AddAuraGroup("defensive", "HELPFUL|BIG_DEFENSIVE|!PLAYER", { maxFrameCount = 1,
+					sortMethod = sortMethod("Expiration", SORT_EXPIRATION), layout = layout, initializeFrame = dress(bs, timers and "text") })
+			end
+		end
+		if debuffs or dispel then
+			local c = newBox(b, "removable", F.Right, F.Up)
+			made.removable = c
+			if debuffs then
+				c:AddAuraGroup("removable", "HARMFUL|RAID", { maxFrameCount = H.MAX_REMOVABLE, sortMethod = sortMethod("Default", SORT_DEFAULT),
+					layout = { elementSpacing = 1, elementWidth = ds, elementHeight = ds },
+					initializeFrame = dress(ds, timers and "swipe", enumValue("CustomAuraButtonDispelTypeTextureStyle", "BorderWithIcon", 1)) })
+			end
+			if dispel then
+				c:AddAuraSlot("dispel", "HARMFUL|RAID", { sortMethod = sortMethod("Default", SORT_DEFAULT), initializeFrame = dispelEdge(b) })
+			end
+		end
+		if debuffs then
+			local c = newBox(b, "other", F.Left, F.Up)
+			made.other = c
+			c:AddAuraGroup("other", "HARMFUL|!RAID", { maxFrameCount = H.MAX_OTHER_DEBUFFS, sortMethod = sortMethod("Default", SORT_DEFAULT),
+				layout = { elementSpacing = 1, elementWidth = ds, elementHeight = ds },
+				initializeFrame = dress(ds, timers and "swipe", enumValue("CustomAuraButtonDispelTypeTextureStyle", "Border", 0)) })
+		end
+	end)
+	if not ok then
+		for _, c in pairs(made) do pcall(c.Hide, c) end
+		b.pwBoxFailed, H.boxError = want, tostring(err)
+		return nil
+	end
+	made.settings = want
+	b.pwBoxes = made
+	H.PlaceBoxes(b)
+	return made
+end
+
+-- The fight's rows: the containers follow the frame's unit.
+local function showBoxes(b, unit)
+	local x = b.pwBoxes
+	if type(unit) ~= "string" or x.unit == unit then return end
+	x.unit = unit
+	eachBox(b, function(c)
+		c:SetUnit(unit)
+		c:Show()
+		c:SetEnabled(true)
+	end)
+end
+
 
 ---------------------------------------------------------------------------
 -- Our rows, between fights
@@ -330,8 +583,18 @@ function H.Auras(b, unit)
 	for _, d in ipairs(b.removable) do setRemovable(d, nil) end
 	b.pwBuffs = 0
 	live[b] = nil
-	if not H.AurasAllowed() then -- our buff row from secret data; the game draws the debuffs (and the dispel edge)
+	if not H.AurasAllowed() then
 		b.dispel:SetShown(false)
+		-- Blizzard's containers draw every row.
+		local ok, boxes = pcall(H.Boxes, b)
+		if ok and boxes and pcall(showBoxes, b, unit) then
+			H.DetachGame(b)
+			showBoxes(b, unit)
+			H.Ticking()
+			return
+		end
+		-- Without them: our buff row from secret data; the game draws the
+		-- debuffs (and the dispel edge).
 		if H.FightBuffs(b, unit) and not gameBuffs then
 			gameBuffs = true -- every frame's container takes the buffs (H.AttachGame)
 			for _, other in ipairs(H.buttons) do if other ~= b and other.pwUnit then H.AttachGame(other) end end
@@ -343,6 +606,7 @@ function H.Auras(b, unit)
 		return
 	end
 	handedOver, gameBuffs = false, false
+	H.HideBoxes(b)
 	H.DetachGame(b)
 	-- The debuffs you can remove: the left of the row, and the frame's edge.
 	local seen, best, n = {}, nil, 0
@@ -503,6 +767,8 @@ function H.AuraSettingChanged(path)
 	if not AURA_SETTINGS[path] then return end
 	for _, b in ipairs(H.buttons) do
 		H.DetachGame(b)
+		-- New containers for the new settings, out of combat when it can.
+		if H.CanBox() and not H.InCombat() then pcall(H.Boxes, b) pcall(H.PlaceBoxes, b) end
 		if b.pwUnit and ns.Get("heal.enabled") then H.Auras(b, b.pwUnit) end
 	end
 	H.Ticking()
@@ -529,6 +795,11 @@ function H.AuraReport()
 	local fight = (InCombatLockdown and InCombatLockdown()) and "in a fight" or "out of a fight"
 	lines[#lines + 1] = ("auras %s: readable %s, game draws buffs %s"):format(fight,
 		H.AurasAllowed() and "yes" or "no", gameBuffs and "yes" or "no")
+	local boxes = 0
+	for _, b in ipairs(H.buttons) do if b.pwBoxes then boxes = boxes + 1 end end
+	lines[#lines + 1] = ("fight rows: %s"):format(not H.CanBox() and "the private aura anchor (no aura containers on this client)"
+		or boxes > 0 and ("Blizzard's aura containers, on %d frame(s)"):format(boxes)
+		or ("the private aura anchor (containers refused: %s)"):format(tostring(H.boxError or "none made yet"):sub(1, 80)))
 	local seen = {}
 	for _, b in ipairs(H.buttons) do
 		local unit = b.pwUnit

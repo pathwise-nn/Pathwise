@@ -74,8 +74,10 @@ function Tip.OnItem(tt)
 	link = ok and readable(link)
 	if not link then return end
 	local f = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-	local quality = f and select(3, pcall(f, link))
-	quality = readable(quality)
+	-- name, link, quality (pcall's true first).
+	local okInfo, _, _, quality = false, nil, nil, nil
+	if f then okInfo, _, _, quality = pcall(f, link) end
+	quality = okInfo and readable(quality) or nil
 	local q = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
 	if q and quality >= 2 then Tip.SetBorder(tt, { q.r, q.g, q.b, 1 }) end
 end

@@ -6,6 +6,45 @@ that version's section.
 
 ## Unreleased
 
+### Pathwise Heal: buffs and debuffs stay on in a fight
+- In a fight the healing frames now use Blizzard's aura containers (new in
+  Forever 1.60), which can show auras the game hides from addons. The rows
+  look the same in and out of a fight:
+  - Buffs (top right): your buffs, HoTs first, with the time left in their
+    last minute (red for the last 3 seconds), plus a big defensive someone
+    else put on them. Raid buffs like Fortitude no longer drop off when a
+    fight starts.
+  - Debuffs you can remove (bottom left): Blizzard's border and corner icon
+    for their type (Magic, Curse, Disease, Poison), with a countdown swipe.
+    The frame's edge turns that type's color.
+  - Other debuffs (bottom right): their type's border, with a countdown.
+  - The icons don't take the mouse, so click-casting and hover keys still
+    work over them.
+- A client without these containers keeps the old fight rows. `/pwheal auras`
+  says which one is in use.
+
+### Checked against Blizzard's Forever UI code
+- Pathwise UI: item tooltips get their quality border again (it read the
+  wrong value).
+- Pathwise UI: the "Empty slots" switch works. When it's off, empty buttons
+  fade out, and they come back while you drag a spell.
+- Pathwise UI: the level over your frame updates when you level up.
+- Pathwise UI: nameplate cast bars end in a fight. Each plate now listens
+  for its own unit, as the game's plates do. Cast bars also update when a
+  cast becomes interruptible or not.
+- Pathwise UI: cast bars, combo points and aura tooltips no longer test
+  values the game keeps secret in a fight.
+- Pathwise UI and the addons that share its kit: a frame you were dragging
+  when a fight starts is dropped where it is.
+- Pathwise Bags: pressing the bag key in a fight before the bag window was
+  ever opened left you with no bags at all. The game's bags now stay open
+  then. Pathwise Bags no longer closes the keyring, and it refreshes when the
+  game finishes loading an item's details.
+- Pathwise Insights: on its own (without Pathwise), it now knows your race
+  and class, so steps for other races and classes are skipped.
+- Pathwise Insights: a level-up while the game still reports the old level
+  no longer counts a whole level's XP twice.
+
 ## 0.3.30 (2026-12-17)
 
 ### Every addon checked against the 1.60.1.71427 patch

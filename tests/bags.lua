@@ -158,6 +158,22 @@ test("bags: free slots, the warning, and what to let go first", function()
 	eq(#stub.printed, n, "said once")
 end)
 
+test("bags window: a first bag press in a fight, before it was ever built, leaves the game's bags open", function()
+	local stub, ns, b = bags()
+	local W = b.Window
+	stub.combat = true
+	ContainerFrameCombinedBags:Show() -- opened by the game's own chain
+	stub.now = stub.now + 1
+	ToggleAllBags()
+	ok(not W.IsShown(), "ours can't be built in a fight")
+	ok(ContainerFrameCombinedBags:IsShown(), "so the game's stay: never no bags at all")
+	stub.combat = false
+	stub.now = stub.now + 1
+	ToggleAllBags()
+	ok(W.IsShown(), "after the fight, ours")
+	ok(not ContainerFrameCombinedBags:IsShown(), "and the game's hidden")
+end)
+
 test("bags window: opens with the bag key, by kind, with search and marking", function()
 	local stub, ns, b = bags()
 	local W = b.Window

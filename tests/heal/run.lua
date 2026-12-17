@@ -25,6 +25,9 @@ local function clean()
 		if type(k) == "string" and (k:find("^PathwiseHeal") or k:find("^PathwiseUI")) then drop[#drop + 1] = k end
 	end
 	for _, k in ipairs(drop) do _G[k] = nil end
+	-- A test's fake of Blizzard's aura containers (tests/heal/auras.lua)
+	-- doesn't outlive it, even when it fails.
+	AuraContainerInbound, AuraContainerSortMethod, C_CurveUtil, CreateColor, C_StringUtil = nil, nil, nil, nil, nil
 end
 
 -- A fresh client and Pathwise Heal, logged in. `setup(stub)` runs before loading.

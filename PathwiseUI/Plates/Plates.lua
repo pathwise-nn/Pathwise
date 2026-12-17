@@ -253,6 +253,7 @@ function P.Added(unit)
 	pool[plate] = f
 	f.unit = unit
 	P.plates[unit] = f
+	P.Listen(f, unit)
 	gameArt(plate, false, f)
 	P.Layout(f)
 	f:Show()
@@ -265,6 +266,7 @@ function P.Removed(unit)
 		unfade(f)
 		f:Hide()
 		f.unit = nil
+		if f.pwEvents then f.pwEvents:UnregisterAllEvents() end
 		if f.castbar then f.castbar:Hide() end
 	end
 	P.plates[unit] = nil
@@ -294,7 +296,9 @@ end
 ns.RegisterEvent("NAME_PLATE_UNIT_REMOVED", function(_, unit) P.Removed(unit) end)
 ns.RegisterEvent("PLAYER_TARGET_CHANGED", function() for _, f in pairs(P.plates) do P.UpdateTarget(f) end end)
 
--- Unit events for every plate, from one listener.
+-- Unit events: one listener per plate, for its unit (RegisterUnitEvent, as
+-- the game's own plates do). In a fight the event's unit can be secret and
+-- couldn't pick the plate; this way the game picks it.
 local UNIT = {
 	UNIT_HEALTH = P.UpdateHealth, UNIT_MAXHEALTH = P.UpdateHealth, UNIT_FACTION = P.UpdateHealth,
 	UNIT_THREAT_SITUATION_UPDATE = P.UpdateHealth, UNIT_THREAT_LIST_UPDATE = P.UpdateHealth,
@@ -302,20 +306,28 @@ local UNIT = {
 	UNIT_AURA = function(f) if ns.Get("plates.debuffs") then U.UpdateAuras(f) end end,
 }
 for _, ev in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED",
-	"UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_CHANNEL_UPDATE" }) do
+	"UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_CHANNEL_UPDATE",
+	"UNIT_SPELLCAST_INTERRUPTIBLE", "UNIT_SPELLCAST_NOT_INTERRUPTIBLE" }) do
 	UNIT[ev] = function(f) if ns.Get("plates.castbars") then U.UpdateCast(f) end end
 end
-for ev, fn in pairs(UNIT) do
-	ns.RegisterEvent(ev, function(_, unit)
-		if unit ~= nil and ns.Readable(unit) == nil then
-			-- A secret unit (in a fight) can't pick its plate: a debuff
-			-- change redraws every plate's debuffs; the rest wait.
-			if ev == "UNIT_AURA" then for _, f in pairs(P.plates) do fn(f) end end
-			return
-		end
-		local f = unit and P.plates[unit]
-		if f then fn(f) end
-	end)
+function P.Listen(f, unit)
+	local d = f.pwEvents
+	if not d then
+		d = CreateFrame("Frame")
+		f.pwEvents = d
+		d:SetScript("OnEvent", function(_, ev, u)
+			if not f.unit then return end
+			-- Only a plain unit is compared (a secret one is this plate's).
+			local plain = ns.Readable(u)
+			if plain ~= nil and plain ~= f.unit then return end
+			local fn = UNIT[ev]
+			if fn then fn(f) end
+		end)
+	end
+	d:UnregisterAllEvents()
+	for ev in pairs(UNIT) do
+		if d.RegisterUnitEvent then pcall(d.RegisterUnitEvent, d, ev, unit) else pcall(d.RegisterEvent, d, ev) end
+	end
 end
 
 ns.On("READY", function() P.HookDriver() P.RefreshAll() end)

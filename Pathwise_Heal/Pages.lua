@@ -27,7 +27,7 @@ C.CATEGORIES = {
 			{ "toggle", "Role", "heal.role", "A small tank, healer or damage icon in the top left: the role the game has for them (the group finder or a role check), a raid's main tank, or the one role their class can take. Someone whose class can take more than one, with no role set, shows none." },
 			{ "toggle", "Heals on the way", "heal.incoming", "A lighter bar past their health: heals being cast on them." },
 			{ "heading", "Buffs and debuffs" },
-			{ "text", "Forever hides auras from addons in a fight, so in a fight the game draws both rows in the same places itself, with its own countdown.", "muted" },
+			{ "text", "Forever hides auras from addons in a fight, so in a fight the game draws both rows in the same places itself: the time left, and each debuff's type (Magic, Curse, Disease, Poison) as a colored border and corner icon.", "muted" },
 			{ "toggle", "Your HoTs", "heal.hots", "Your heals over time and shields, first in the buff row (top right)." },
 			{ "toggle", "Other buffs", "heal.buffs", "Then big defensives and the buffs you put on them, as the game's raid frames choose them." },
 			{ "toggle", "Time left on buffs", "heal.timers", "A countdown on each; it turns red and blinks for the last seconds." },

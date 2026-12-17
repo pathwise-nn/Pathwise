@@ -635,10 +635,16 @@ function W.SetSearch(text) build() search:SetText(text or "") filter = text or "
 -- Taking over the bag keys
 ---------------------------------------------------------------------------
 
+-- The game's bag windows, all but the keyring (it stays the game's).
 local function hideGame()
 	if ContainerFrameCombinedBags and ContainerFrameCombinedBags.IsShown and ContainerFrameCombinedBags:IsShown() then ContainerFrameCombinedBags:Hide() end
 	local list = ContainerFrameContainer and ContainerFrameContainer.ContainerFrames
-	for _, f in ipairs(list or {}) do if f.IsShown and f:IsShown() then f:Hide() end end
+	local keyring = (Enum and Enum.BagIndex and Enum.BagIndex.Keyring) or KEYRING_CONTAINER or -1
+	for _, f in ipairs(list or {}) do
+		local okId, id = false, nil
+		if f.GetBagID then okId, id = pcall(f.GetBagID, f) end
+		if not (okId and id == keyring) and f.IsShown and f:IsShown() then f:Hide() end
+	end
 end
 
 -- One press of a bag key runs a chain of the game's bag functions
@@ -673,6 +679,9 @@ local function note(kind)
 	elseif k == "openAll" or k == "open" then show = true
 	else show = not press.before end
 	if show then W.Show() else W.Hide() end
+	-- Ours couldn't open (first press in a fight, before it was ever built):
+	-- the game's bags stay, rather than no bags at all.
+	if show and not W.IsShown() then return end
 	hideGame()
 end
 
@@ -698,7 +707,9 @@ local function refreshSoon()
 end
 
 S.On("READY", function() W.Install() end)
-for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_MONEY", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "QUEST_LOG_UPDATE" }) do
+-- ITEM_DATA_LOAD_RESULT: an item the game hadn't loaded yet (no price or
+-- kind, so it sat in "Other") is known now.
+for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_MONEY", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "QUEST_LOG_UPDATE", "ITEM_DATA_LOAD_RESULT" }) do
 	S.RegisterEvent(ev, refreshSoon)
 end
 S.RegisterEvent("PLAYER_REGEN_ENABLED", function() if W.pending then W.pending = false refreshSoon() end end)

@@ -394,8 +394,11 @@ end
 
 -- XP gained since the last look: across a level up, the rest of the old
 -- level and what is in the new one.
-function R.OnXP()
+function R.OnXP(newLevel)
 	local xp, max, lvl = readXP()
+	-- At PLAYER_LEVEL_UP the game's level may still be the old one while the
+	-- XP is the new level's: the event's own level then (as Blizzard's UI does).
+	if type(newLevel) == "number" then lvl = newLevel end
 	-- Kept secret (a boss fight): counted at the next look the game allows.
 	if type(xp) ~= "number" or type(max) ~= "number" then return end
 	if lastXP then
@@ -403,7 +406,9 @@ function R.OnXP()
 		if lvl == lastLevel then gain = xp - lastXP
 		elseif lvl == lastLevel + 1 then
 			gain = (lastMax - lastXP) + xp
-			if recording() then bucket(R.Log().levels, lvl).full = true end -- seen from its start
+			-- More than a whole level in one go is a misread, not a gain.
+			if type(lastMax) == "number" and gain > lastMax then gain = nil end
+			if gain and recording() then bucket(R.Log().levels, lvl).full = true end -- seen from its start
 		end
 		if gain and gain > 0 then add("xp", gain) end
 	end
@@ -610,7 +615,11 @@ local clock = CreateFrame("Frame")
 clock:SetScript("OnUpdate", function(_, elapsed) R.Tick(elapsed) end)
 
 S.RegisterEvent("PLAYER_XP_UPDATE", function() R.OnXP() end)
-S.RegisterEvent("PLAYER_LEVEL_UP", function() R.OnXP() R.Log().level = level() end)
+S.RegisterEvent("PLAYER_LEVEL_UP", function(_, newLevel)
+	newLevel = readable(newLevel)
+	R.OnXP(type(newLevel) == "number" and newLevel or nil)
+	R.Log().level = type(newLevel) == "number" and newLevel or level()
+end)
 function R.OnDead()
 	add("d", 1)
 	if recording() then
