@@ -6,6 +6,8 @@ that version's section.
 
 ## Unreleased
 
+## 0.3.30 (2026-12-17)
+
 ### Every addon checked against the 1.60.1.71427 patch
 - Pathwise: quest, NPC, object and item data rebuilt from QuestieDB `766b8de`
   (was `736bca3`): 19 new quests, 33 new NPCs, 17 new items; 330 quests
