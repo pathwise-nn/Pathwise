@@ -619,7 +619,8 @@ end
 -- Herb and ore nodes, for the gathering guides: every spawn (no cap), by
 -- the skill each needs. Positions: QuestieDB's objects by name. Skill: the
 -- node's lock in Forever's own client table Lock (wago.tools, build
--- 1.60.1.70790; Herbalism is skill index 2, Mining 3), each node joined to
+-- 1.60.1.70790, unchanged for these locks in 1.60.1.71427; Herbalism is
+-- skill index 2, Mining 3), each node joined to
 -- its lock through cmangos classic-db's gameobject_template.data0 (GPL-3.0).
 -- Only these facts are taken, not either source's rows. Forever's new
 -- materials (Bauxite, Pyrite, Demonsage...) have no node in any source yet.
@@ -756,6 +757,18 @@ do
 		end
 	end
 	local function pct(l, p) return l[math.max(1, math.min(#l, math.floor(#l * p + 0.5)))] end
+	-- Instances whose quests the game files under an outdoor area of the same
+	-- name. The Ruins of Lordaeron (instance area 16611) gives its quests the
+	-- Tirisfal Glades area 153, also named "Ruins of Lordaeron" (AreaTable,
+	-- build 1.60.1.71427; QuestieDB's Forever quest traces from 766b8de).
+	local QUEST_AREAS = { [16611] = { 153 } }
+	for _, g in pairs(byName) do
+		g.questAreas = {}
+		for area in pairs(g.areas) do g.questAreas[area] = true end
+		for area in pairs(g.areas) do
+			for _, alt in ipairs(QUEST_AREAS[area] or {}) do g.questAreas[alt] = true end
+		end
+	end
 	for _, g in pairs(byName) do
 		local levels, hostile, bosses, friendlyA, friendlyH = {}, 0, 0, 0, 0
 		for _, n in pairs(db.Npc) do
@@ -778,7 +791,7 @@ do
 		end
 		local qs, qlevels = {}, {}
 		for qid, q in pairs(db.Quest) do
-			if type(q) == "table" and g.areas[q[QK.zoneOrSort]] and type(q[QK.name]) == "string" then
+			if type(q) == "table" and g.questAreas[q[QK.zoneOrSort]] and type(q[QK.name]) == "string" then
 				qs[#qs + 1] = qid
 				if (q[QK.questLevel] or 0) > 0 then qlevels[#qlevels + 1] = q[QK.questLevel] end
 			end
