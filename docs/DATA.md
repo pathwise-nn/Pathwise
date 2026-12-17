@@ -10,7 +10,7 @@ data, never typed in.
 ## Rebuilding the data
 
 1. Get QuestieDB's Forever sources into `data/sources/questiedb` (not
-   committed). The version Pathwise was built from is commit `736bca3` (2026-12-11), Pathwise Loot's too;
+   committed). The version Pathwise was built from is commit `766b8de` (2026-12-15), Pathwise Loot's too;
    only these folders are needed: `data/Forever`, `src/corrections/Forever`,
    `src/corrections/enum`, `src/meta`, `support/Forever`.
 2. `npm run data` (that is `lua5.1 tools/data/build.lua`) writes
@@ -118,7 +118,7 @@ into the addon by hand:
    could not test.
 2. `npm run recipebook` (`node tools/data/recipebook.js [build]`) checks the
    JSON against the Forever client's tables (wago.tools, build
-   1.60.1.70790) and stops on any problem:
+   1.60.1.71427) and stops on any problem:
    - every spell must be a recipe of that profession (SkillLineAbility);
    - every item and zone must exist (Item, ItemSparse, UiMap);
    - for each faction, the plan must run 1-300 with no gap.

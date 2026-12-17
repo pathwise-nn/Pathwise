@@ -5,7 +5,7 @@
 // and filled in from them. Writes data/recipebook.lua, which
 // tools/data/build.lua joins with QuestieDB (recipe sources, trainers, mobs).
 //
-//   node tools/data/recipebook.js [build]      (default: 1.60.1.70790)
+//   node tools/data/recipebook.js [build]      (default: 1.60.1.71427)
 //
 // Every spell must be a recipe of its profession's skill line
 // (SkillLineAbility), every item and zone must exist (ItemSparse, UiMap);
@@ -22,7 +22,7 @@ const path = require('path');
 const { table } = require('./wago');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const DEFAULT_BUILD = '1.60.1.70790';
+const DEFAULT_BUILD = '1.60.1.71427';
 const FACTS = path.join(ROOT, 'data', 'professions');
 const OUT = path.join(ROOT, 'data', 'recipebook.lua');
 const ORDER = ['alchemy', 'blacksmithing', 'enchanting', 'engineering', 'leatherworking', 'tailoring',

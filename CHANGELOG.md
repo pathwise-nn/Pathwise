@@ -6,6 +6,30 @@ that version's section.
 
 ## Unreleased
 
+### Every addon checked against the 1.60.1.71427 patch
+- Pathwise: quest, NPC, object and item data rebuilt from QuestieDB `766b8de`
+  (was `736bca3`): 19 new quests, 33 new NPCs, 17 new items; 330 quests
+  changed (22 renamed, 25 with a new giver or finisher, 21 with new
+  objectives). No route quest was lost, and no route step now comes before
+  its prerequisite.
+- Pathwise: the Ruins of Lordaeron stays in the dungeon list. The game now
+  files its quests under the Tirisfal Glades area of the same name (153), and
+  the build looks there too.
+- Pathwise Gear: rebuilt from the new data, and its crafted gear from the new
+  client's recipes (7 new recipes, some recipe skills corrected).
+- Pathwise Loot: rebuilt from the new client. It now lists Hyjal Summit, The
+  Barrow Deeps and Archimonde's Fall with their bosses (no drops known yet),
+  and has more drops for Quartermaster Zigris, Overlord Wyrmthalak and Onyxia.
+- Professions recipe book: checked against the new client (Coarse Grinding
+  Stone turns grey at 90, not 75).
+- Pathwise Encounters: every raid boss id, boss name and spell still matches
+  the new client; nothing to change.
+- Game API: nothing Blizzard changed in this patch touches any Pathwise addon
+  (Blizzard's Forever UI source, 2026-10-22 to 2026-12-14). The tests know
+  the patch's two new events.
+- Interface stays 16001.
+- Not checked in game.
+
 ## 0.3.29 (2026-12-11)
 
 ### Data for the 1.60.1.71346 patch
