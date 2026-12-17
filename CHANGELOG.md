@@ -6,6 +6,8 @@ that version's section.
 
 ## Unreleased
 
+## 0.3.31 (2026-12-17)
+
 ### Pathwise Heal: buffs and debuffs stay on in a fight
 - In a fight the healing frames now use Blizzard's aura containers (new in
   Forever 1.60), which can show auras the game hides from addons. The rows
