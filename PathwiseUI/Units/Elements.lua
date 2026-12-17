@@ -193,7 +193,7 @@ local function updateRow(f, a)
 		-- One aura the game won't let us read is skipped, not the whole row.
 		if data ~= nil and pcall(function()
 			b.icon:SetTexture(data.icon)
-			b.auraID, b.filter = data.auraInstanceID, filter
+			b.auraID, b.filter = readable(data.auraInstanceID), filter -- secret in a fight: no tooltip then
 			local n = readable(data.applications)
 			b.count:SetText((type(n) == "number" and n > 1) and n or "")
 			local dur, exp = readable(data.duration), readable(data.expirationTime)
@@ -304,9 +304,9 @@ function U.MakeCastbar(f)
 	cb:SetScript("OnUpdate", function(self)
 		if self.pwEnding then return end
 		if self.pwDur then
-			local d = self.pwDur
-			local ok, v = pcall(self.channel and d.GetRemainingDuration or d.GetElapsedDuration, d)
-			if ok and v ~= nil then self:SetValue(v) end
+			-- The time may be secret: straight to the bar, never tested.
+			local d, channel = self.pwDur, self.channel
+			pcall(function() self:SetValue((channel and d.GetRemainingDuration or d.GetElapsedDuration)(d)) end)
 			return
 		end
 		if self.pwSecret then self:SetValue((GetTime and GetTime() or 0) * 1000) return end
@@ -347,8 +347,7 @@ function U.UpdateCast(f)
 		-- seconds gone, or drained by the seconds left for a channel.
 		cb.start, cb.finish, cb.channel = nil, nil, channel
 		local d = cb.pwDur
-		local ok, v = pcall(channel and d.GetRemainingDuration or d.GetElapsedDuration, d)
-		cb:SetValue(ok and v or 0)
+		if not pcall(function() cb:SetValue((channel and d.GetRemainingDuration or d.GetElapsedDuration)(d)) end) then cb:SetValue(0) end
 	elseif has(startMS) and has(endMS) and pcall(cb.SetMinMaxValues, cb, startMS, endMS) then
 		-- Secret times: the range is the cast, the value the time now.
 		cb.start, cb.finish, cb.channel = nil, nil, channel
@@ -378,7 +377,7 @@ end
 -- from 0 to the cast's length in seconds. True when it was set up so.
 function U.CastDuration(cb, unit, channel)
 	local dur = call(channel and UnitChannelDuration or UnitCastingDuration, unit)
-	if dur == nil then return false end
+	if not has(dur) then return false end -- (a secret is never compared)
 	local ok, total = pcall(function() return dur:GetTotalDuration() end)
 	if not (ok and has(total)) then return false end
 	U.PlainCastRange(cb)
@@ -471,8 +470,9 @@ end
 function U.UpdateCombo(f)
 	local row = f.combo
 	if not row then return end
-	local n = U.WantsCombo() and call(GetComboPoints, "player", "target") or nil
-	if n == nil then row:Hide() return end
+	if not U.WantsCombo() then row:Hide() return end
+	local n = call(GetComboPoints, "player", "target") -- may be secret: never tested
+	if not has(n) then row:Hide() return end
 	local most = readable(call(UnitPowerMax, "player", COMBO))
 	if type(most) ~= "number" or most < 1 then most = 5 end
 	most = math.min(most, MAX_PIPS)

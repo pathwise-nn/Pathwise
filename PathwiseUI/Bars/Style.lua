@@ -95,7 +95,31 @@ function B.Restyle(b)
 	font(b.Name, 10)
 	if type(b.Name) == "table" and b.Name.SetAlpha then b.Name:SetAlpha(ns.Get("bars.macroNames") and 1 or 0) end
 	B.StyleHotkey(b)
+	B.EmptyAlpha(b)
 end
+
+-- "Empty slots" off: an empty slot is faded out, back while you drag
+-- something (ACTIONBAR_SHOWGRID). The game's own way, the "showgrid"
+-- attribute, only works on its own bars (ActionBarMixin:UpdateShownButtons);
+-- alpha isn't protected, so this works in a fight too.
+local dragging = false
+function B.EmptyAlpha(b)
+	if not (b.SetAlpha and HasAction) then return end
+	local action = b.action
+	if type(action) ~= "number" and b.CalculateAction then
+		local ok, a = pcall(b.CalculateAction, b)
+		if ok then action = a end
+	end
+	local hide = not ns.Get("bars.emptySlots") and not dragging and type(action) == "number" and not HasAction(action)
+	b:SetAlpha(hide and 0 or 1)
+end
+local function allEmpty()
+	for b in pairs(styled) do B.EmptyAlpha(b) end
+end
+ns.RegisterEvent("ACTIONBAR_SHOWGRID", function() dragging = true allEmpty() end)
+ns.RegisterEvent("ACTIONBAR_HIDEGRID", function() dragging = false allEmpty() end)
+ns.RegisterEvent("ACTIONBAR_SLOT_CHANGED", allEmpty)
+ns.On("SETTING_CHANGED", function(path) if path == "bars.emptySlots" or path == "*" then allEmpty() end end)
 
 function B.StyleHotkey(b)
 	local hk = b.HotKey

@@ -76,7 +76,7 @@ function Mv.Handle(frame, label, onDrop)
 		frame:StartMoving()
 		h.pwMoving = true
 	end)
-	h:SetScript("OnMouseUp", function()
+	local function drop()
 		if not h.pwMoving then return end
 		h.pwMoving = false
 		frame:StopMovingOrSizing()
@@ -87,7 +87,11 @@ function Mv.Handle(frame, label, onDrop)
 		frame:ClearAllPoints()
 		frame:SetPoint(p, UIParent, rp, x, y)
 		if onDrop then onDrop(p, rp, x, y) end
-	end)
+	end
+	h:SetScript("OnMouseUp", drop)
+	-- A fight starting mid-drag: dropped where it is, while moving is still
+	-- allowed (this event comes just before the lockdown).
+	ns.RegisterEvent("PLAYER_REGEN_DISABLED", drop)
 	-- Shown and hidden with a short fade.
 	function h:Reveal(on)
 		if on then

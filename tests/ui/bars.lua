@@ -160,3 +160,23 @@ test("bars: their page in the options", function()
 	ok(stub.clickLabel("Lock the bars"))
 	ok(not ns.Bars.Unlocked())
 end)
+
+test("bars: \"Empty slots\" off fades empty buttons, back while you drag a spell", function()
+	local stub, ns = fresh(function() HasAction = function(a) return a == 1 end end)
+	local B = ns.Bars
+	local b1, b2 = B.bars[1].buttons[1], B.bars[1].buttons[2]
+	b1.action, b2.action = 1, 2
+	B.Style(b1) B.Style(b2)
+	eq(b2:GetAlpha(), 1, "on by default: every slot shows")
+	ns.Set("bars.emptySlots", false)
+	eq(b1:GetAlpha(), 1, "a slot with an action shows")
+	eq(b2:GetAlpha(), 0, "an empty one fades")
+	stub.fire("ACTIONBAR_SHOWGRID")
+	eq(b2:GetAlpha(), 1, "back while you drag")
+	stub.fire("ACTIONBAR_HIDEGRID")
+	eq(b2:GetAlpha(), 0)
+	HasAction = function() return true end
+	stub.fire("ACTIONBAR_SLOT_CHANGED", 2)
+	eq(b2:GetAlpha(), 1, "a spell dropped on it")
+	HasAction = nil
+end)

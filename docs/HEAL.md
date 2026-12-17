@@ -39,11 +39,13 @@ or its minimap button.
   buffs you put on them. A debuff row (along the bottom): the ones you can
   remove on the left, in their type's color, the others on the right.
 - Left click on a debuff you can remove casts the spell that removes it;
-  every other click on it is the frame's own. In a fight your HoTs and big
-  defensives stay in the buff row (the time left only where the game lets
-  addons read it), the game draws the debuff row in the same place with its
-  own countdown, and your cleanse clicks (Shift or Alt + right) remove
-  debuffs there.
+  every other click on it is the frame's own. In a fight Blizzard's aura
+  containers draw the same rows: your buffs (HoTs first, with the time left)
+  and someone else's big defensive, the debuffs you can remove with the
+  game's border and corner icon for their type (Magic, Curse, Disease,
+  Poison) and the frame's edge in that color, the others with their type's
+  border. Your cleanse clicks (Shift or Alt + right) remove debuffs there.
+  A client without the containers gets the game's private aura row instead.
 - Forever keeps health, range and auras secret from addons: the frames pass
   those straight to the game's bars and let the game draw what it hides.
 

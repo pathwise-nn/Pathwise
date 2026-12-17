@@ -97,6 +97,34 @@ end)
 
 local function log() return PathwiseInsightsData.chars["Testchar-Test Realm"] end
 
+test("insights: on its own it knows your race and class (steps for other races are skipped)", function()
+	local _, _, ins = setup()
+	local K = ins.Track
+	ok(K.Suits({ races = { "Scourge" } }), "an Undead route suits an Undead")
+	ok(not K.Suits({ races = { "Orc", "Troll" } }), "an Orc and Troll route doesn't")
+	local r = { steps = { { only = { classes = { "MAGE" } }, { t = "x" } }, { only = { classes = { "WARRIOR" } }, { t = "x" } } } }
+	ok(K.StepState(r, 1) ~= "none", "a mage step is yours")
+	eq(K.StepState(r, 2), "none", "a warrior step isn't")
+end)
+
+test("insights: a level-up while the game still says the old level counts the XP once", function()
+	local stub = setup()
+	stub.player.xp = 400
+	stub.fire("PLAYER_XP_UPDATE", "player")
+	local before = log().xp or 0
+	-- The new level's XP, the old level still read: the event says level 3.
+	stub.player.xp, stub.player.xpMax = 50, 1400
+	stub.fire("PLAYER_LEVEL_UP", 3)
+	eq(log().xp - before, 650, "600 to finish level 2, 50 into level 3")
+	-- The game catches up: nothing more.
+	stub.player.level = 3
+	stub.fire("PLAYER_XP_UPDATE", "player")
+	eq(log().xp - before, 650, "not a whole level again")
+	stub.player.xp = 150
+	stub.fire("PLAYER_XP_UPDATE", "player")
+	eq(log().xp - before, 750)
+end)
+
 test("insights: time, XP and deaths go to the step, its route, the zone, the level and the session", function()
 	local stub, _, ins = setup()
 	local R = ins.Recorder

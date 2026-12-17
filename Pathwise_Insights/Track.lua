@@ -40,8 +40,9 @@ function K.Active() return not S.Guide.Available() end
 
 local function player()
 	local R = ns.Recorder.Readable
-	local _, race = UnitRace and UnitRace("player")
-	local _, class = UnitClass and UnitClass("player")
+	-- The English names (second): `x and f()` keeps only f's first value.
+	local race = UnitRace and select(2, UnitRace("player"))
+	local class = UnitClass and select(2, UnitClass("player"))
 	local level = UnitLevel and R(UnitLevel("player"))
 	return { race = R(race), class = R(class), faction = UnitFactionGroup and R(UnitFactionGroup("player")),
 		level = type(level) == "number" and level or 1 }

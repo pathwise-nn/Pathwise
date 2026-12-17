@@ -119,6 +119,18 @@ test("tooltips: a flat ground, borders by quality and class, names in class colo
 	Tip.OnUnit(GameTooltip)
 	near(first.textColor[2], 0.96, 1e-6, "the name in rogue yellow")
 	UnitClass, UnitIsPlayer = realClass, nil
+	-- An epic item: the border in its quality's color (GetItemInfo's third value).
+	ns.Set("tooltip.border", "quality")
+	GameTooltip.GetItem = function() return "Blade", "item:123" end
+	local realItem, realColors, realBorder = C_Item, ITEM_QUALITY_COLORS, Tip.SetBorder
+	C_Item = { GetItemInfo = function(link) return "Blade", link, 4 end }
+	ITEM_QUALITY_COLORS = { [4] = { r = 0.64, g = 0.21, b = 0.93 } }
+	local border
+	Tip.SetBorder = function(_, c) border = c end
+	Tip.OnItem(GameTooltip)
+	ok(border, "the item's quality border")
+	near(border[1], 0.64, 1e-6, "epic purple")
+	C_Item, ITEM_QUALITY_COLORS, Tip.SetBorder = realItem, realColors, realBorder
 	ns.Set("tooltip.skin", false)
 	ok(not ground.shown, "off: the game's look again")
 end)
@@ -581,4 +593,19 @@ test("fonts: every font read while loading, and early text given its font again 
 	eq(fs:GetText(), "Time played", "its text kept")
 	stub.fire("PLAYER_ENTERING_WORLD", false, false)
 	eq(#calls, 1, "only the first time")
+end)
+
+test("movers: a fight starting mid-drag drops the frame where it is", function()
+	local stub, ns = fresh()
+	local f = CreateFrame("Frame", nil, UIParent)
+	local stopped, dropped
+	f.StopMovingOrSizing = function() stopped = true end
+	f.GetPoint = function() return "CENTER", UIParent, "CENTER", 10, 20 end
+	local h = ns.Movers.Handle(f, "Test", function(p, rp, x, y) dropped = { p, x, y } end)
+	h.scripts.OnMouseDown(h, "LeftButton")
+	ok(h.pwMoving, "dragging")
+	stub.fire("PLAYER_REGEN_DISABLED")
+	ok(stopped, "stopped before the lockdown")
+	ok(dropped and dropped[1] == "CENTER", "and saved where it was")
+	ok(not h.pwMoving)
 end)

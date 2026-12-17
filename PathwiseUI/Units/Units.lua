@@ -495,14 +495,17 @@ function U.UpdateAll() for _, f in pairs(frames) do U.Update(f) end end
 local UNIT_EVENTS = {
 	UNIT_HEALTH = "health", UNIT_MAXHEALTH = "health", UNIT_CONNECTION = "health", UNIT_FACTION = "health", UNIT_FLAGS = "health",
 	UNIT_POWER_UPDATE = "power", UNIT_MAXPOWER = "power", UNIT_DISPLAYPOWER = "power",
-	UNIT_NAME_UPDATE = "name", UNIT_LEVEL = "name", UNIT_PORTRAIT_UPDATE = "name",
+	UNIT_NAME_UPDATE = "name", UNIT_LEVEL = "level", UNIT_PORTRAIT_UPDATE = "name",
 	UNIT_AURA = "auras",
 	UNIT_SPELLCAST_START = "cast", UNIT_SPELLCAST_STOP = "cast", UNIT_SPELLCAST_FAILED = "cast",
 	UNIT_SPELLCAST_INTERRUPTED = "interrupted", UNIT_SPELLCAST_DELAYED = "cast",
 	UNIT_SPELLCAST_CHANNEL_START = "cast", UNIT_SPELLCAST_CHANNEL_STOP = "cast", UNIT_SPELLCAST_CHANNEL_UPDATE = "cast",
+	-- The "can't interrupt" color changes mid-cast too.
+	UNIT_SPELLCAST_INTERRUPTIBLE = "cast", UNIT_SPELLCAST_NOT_INTERRUPTIBLE = "cast",
 }
 local DO = {
 	health = U.UpdateHealth, power = U.UpdatePower, name = U.UpdateName,
+	level = function(f) U.UpdateName(f) U.UpdateMarks(f) end, -- "LEVEL n" on the big frames
 	auras = function(f) if f.auras then U.UpdateAuras(f) end end,
 	cast = function(f) if f.castbar then U.UpdateCast(f) end end,
 	interrupted = function(f) if f.castbar then f.pwInterrupted = true U.UpdateCast(f) end end,
@@ -517,7 +520,8 @@ function U.Events(f)
 	driver:SetScript("OnEvent", function(_, ev, unit)
 		-- In a fight the unit can be secret, and comparing it is an error:
 		-- RegisterUnitEvent already sends this frame's unit only.
-		if unit and ns.Readable(unit) ~= nil and unit ~= f.unit then return end
+		local plain = readable(unit)
+		if plain ~= nil and plain ~= f.unit then return end
 		local what = UNIT_EVENTS[ev]
 		if what and DO[what] then
 			local ok, err = pcall(DO[what], f)
