@@ -13,13 +13,18 @@ local ADDON, ns = ...
 local C = {}
 ns.HealClicks = C
 
+-- Every mouse button (left, right, middle, 4 and 5) alone and with Shift,
+-- Ctrl or Alt, grouped by modifier. The presets fill only some; the rest
+-- start empty for you to assign.
 C.COMBOS = {
 	{ "1", "Left click" }, { "2", "Right click" }, { "3", "Middle click" },
-	{ "shift-1", "Shift + left" }, { "shift-2", "Shift + right" },
-	{ "ctrl-1", "Ctrl + left" }, { "ctrl-2", "Ctrl + right" },
-	{ "alt-1", "Alt + left" }, { "alt-2", "Alt + right" },
 	{ "4", "Mouse button 4" }, { "5", "Mouse button 5" },
 }
+for _, mod in ipairs({ { "shift", "Shift" }, { "ctrl", "Ctrl" }, { "alt", "Alt" } }) do
+	for i, button in ipairs({ "left", "right", "middle", "mouse 4", "mouse 5" }) do
+		C.COMBOS[#C.COMBOS + 1] = { mod[1] .. "-" .. i, mod[2] .. " + " .. button }
+	end
+end
 C.TARGET, C.MENU = "@target", "@menu"
 -- Your worn trinkets, by slot (13 the top one, 14 the bottom one in the
 -- character pane): used on whoever you click, as a secure "item" action

@@ -8,6 +8,15 @@ that version's section.
 
 ## 0.3.32 (2026-12-21)
 
+### Pathwise Heal: more clicks
+- Middle click and mouse buttons 4 and 5 now work with Shift, Ctrl and Alt
+  too, like left and right: 20 clicks in all (Shift + middle, Ctrl + mouse
+  4, Alt + mouse 5 and so on). The new ones start empty for you to assign,
+  in every profile.
+- The click list on /pwheal > Healing is grouped: the five buttons alone,
+  then with Shift, with Ctrl and with Alt.
+- Not checked in game.
+
 ### Pathwise Heal: profiles
 - Keep different spells for different purposes, in profiles you name
   yourself. Each profile has its own clicks, hover keys and spec.

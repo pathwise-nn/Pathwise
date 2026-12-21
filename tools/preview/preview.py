@@ -308,9 +308,10 @@ HEAL_PROFILES = """
                 if f.shown and f.pwText and f.pwText:GetText() == text and f.scripts and f.scripts.OnClick then f.scripts.OnClick(f, "LeftButton") return end
             end
         end
-        local function atProfiles()
+        local function atText(text)
             for _, f in ipairs(stub_frames()) do
-                if f.shown and f.text and f.text.GetText and f.text:GetText() == "Profiles" then
+                local fs = f.text or f.label
+                if f.shown and fs and fs.GetText and fs:GetText() == text then
                     local body = f.parent
                     local sc = body and rawget(body, "scrollParent")
                     local top, ftop = body:GetTop(), f:GetTop()
@@ -318,6 +319,7 @@ HEAL_PROFILES = """
                 end
             end
         end
+        local function atProfiles() atText("Profiles") end
 """
 
 KIT_SCENES = {
@@ -336,6 +338,14 @@ KIT_SCENES = {
             if f.shown and f.label and f.label.GetText and f.label:GetText() == "Name your profile" then f.box:SetText("Raid healing") end
         end
         atProfiles()"""),
+    # Every click, with a few of the new modifier clicks set.
+    "heal-clicks": ("Pathwise_Heal", HEAL_PROFILES + """
+        local C = ns.HealClicks
+        C.Set("shift-3", "Renew") C.Set("shift-4", "Power Word: Shield")
+        C.Set("ctrl-3", "Dispel Magic") C.Set("ctrl-4", C.TARGET)
+        C.Set("alt-4", "Prayer of Mending") C.Set("alt-5", "Binding Heal")
+        ns.Config.Render()
+        atText("Left click")"""),
     "heal-profiles-new": ("Pathwise_Heal", HEAL_PROFILES + """
         clickText("Create a profile")
         ns.HealClicks.NewProfile("Raid healing") ns.HealClicks.creating = nil

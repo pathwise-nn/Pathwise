@@ -141,6 +141,52 @@ test("healing: clicks are the frame's own attributes, and wait for the end of co
 	eq(b:GetAttribute("type1"), nil, "cleared")
 end)
 
+test("healing: every mouse button, alone or with Shift, Ctrl or Alt, has its own click", function()
+	local stub, ns = fresh(priest)
+	ns.Set("heal.enabled", true)
+	local C = ns.HealClicks
+	local b = frame(ns, "player")
+	eq(#C.COMBOS, 20, "5 buttons, alone and with each of 3 modifiers")
+	local seen, labels = {}, {}
+	for _, c in ipairs(C.COMBOS) do
+		ok(not seen[c[1]], "listed once: " .. c[1])
+		ok(not labels[c[2]], "its own label: " .. c[2])
+		seen[c[1]], labels[c[2]] = true, true
+	end
+	for _, mod in ipairs({ "", "shift-", "ctrl-", "alt-" }) do
+		for button = 1, 5 do ok(seen[mod .. button], "listed: " .. mod .. button) end
+	end
+	-- Grouped by modifier: the five plain buttons first, then Shift's five.
+	eq(C.COMBOS[4][2], "Mouse button 4")
+	eq(C.COMBOS[6][2], "Shift + left")
+	eq(C.COMBOS[8][2], "Shift + middle")
+	eq(C.COMBOS[14][2], "Ctrl + mouse 4")
+	eq(C.COMBOS[20][2], "Alt + mouse 5")
+	-- The new ones start empty (no preset fills them) and work like the rest.
+	eq(C.Get("shift-3"), nil)
+	eq(b:GetAttribute("shift-type3"), nil)
+	C.Set("shift-3", "Renew")
+	C.Set("ctrl-4", C.TARGET)
+	C.Set("alt-5", "Flash Heal(Rank 1)")
+	eq(b:GetAttribute("shift-type3"), "spell")
+	eq(b:GetAttribute("shift-spell3"), "Renew")
+	eq(b:GetAttribute("ctrl-type4"), "target")
+	eq(b:GetAttribute("alt-type5"), "spell")
+	eq(b:GetAttribute("alt-spell5"), "Flash Heal(Rank 1)")
+	eq(b:GetAttribute("spell1"), "Flash Heal", "the others unchanged")
+	-- The options page has a box for each.
+	local rows
+	for _, page in ipairs(ns.Config.CATEGORIES) do
+		if page.key == "heal" then rows = page.rows() end
+	end
+	ok(rows, "the Healing page")
+	local boxes = {}
+	for _, r in ipairs(rows) do if r[1] == "bind" then boxes[#boxes + 1] = r[3] end end
+	eq(#boxes, 20, "a box per click on the options page")
+	eq(boxes[1], "1")
+	eq(boxes[20], "alt-5")
+end)
+
 test("healing: a lower spell rank, typed or dragged from the spellbook, stays that rank", function()
 	local stub, ns = fresh(priest)
 	ns.Set("heal.enabled", true)
