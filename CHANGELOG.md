@@ -7,14 +7,14 @@ that version's section.
 ## Unreleased
 
 ### Pathwise Heal: profiles
-- Keep different spells for different purposes: a PvE profile, a PvP one, one
-  for raiding. Each profile has its own clicks, hover keys and spec.
-- Under /pwheal > Healing > Click-casting, name a new profile and Save. It
-  starts empty: assign its spells, or Use the preset to fill it. The clicks
-  you had become the Default profile, unchanged.
-- Switch with the Profile dropdown, or /pwheal profile PvP (a macro works
-  too; /pwheal profile alone lists them). Switched in a fight, the frames
-  keep the old clicks until it ends.
+- Keep different spells for different purposes, in profiles you name
+  yourself. Each profile has its own clicks, hover keys and spec.
+- Under /pwheal > Healing > Profiles, click Create a profile, name it and
+  Save. It joins the list and starts empty: assign its spells, or Use the
+  preset to fill it. The clicks you had become the Default profile, unchanged.
+- Switch with the Profile dropdown, or /pwheal profile and its name (a
+  macro works too; /pwheal profile alone lists them). Switched in a fight,
+  the frames keep the old clicks until it ends.
 - Delete a profile from the same place (it asks twice); the last one stays.
 - Profiles belong to the character, like the clicks always have.
 - Not yet checked in game.

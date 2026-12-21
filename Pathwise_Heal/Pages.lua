@@ -59,7 +59,18 @@ C.CATEGORIES = {
 		for _, name in ipairs(C.Profiles()) do profiles[#profiles + 1] = { name, name } end
 		rows[#rows + 1] = { "dropdown", "Profile", { get = C.Profile, set = function(v) C.UseProfile(v) end }, profiles,
 			"Each profile keeps its own clicks, hover keys and spec. Switch here, or with /pwheal profile and its name (a macro works too).", WIDE }
-		rows[#rows + 1] = { "field", "New profile", C.NewProfile, "Name it (PvE, PvP, Raid...) and save. It starts empty: assign its spells below, or use the preset.", "Save" }
+		-- Create a profile: a button, then a box to name it and Save. The new
+		-- one joins the list and is switched to, empty, for you to fill.
+		if C.creating then
+			rows[#rows + 1] = { "field", "Name your profile", function(text)
+				if C.NewProfile(text) then C.creating = nil return true end
+				return false
+			end, "Any name you like. Save adds it to the list and switches to it: it starts empty, for you to assign its spells below.", "Save", true }
+			rows[#rows + 1] = { "action", "Don't make one", "Cancel", function() C.creating = nil end }
+		else
+			rows[#rows + 1] = { "action", "New profile", "Create a profile", function() C.creating = true C.deleting = nil end,
+				"Starts empty: you name it, then assign its spells.", "accent" }
+		end
 		if #profiles > 1 then
 			local name = C.Profile()
 			if C.deleting == name then

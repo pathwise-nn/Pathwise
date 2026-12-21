@@ -296,31 +296,50 @@ def run_scene(name):
 
 # The other Pathwise addons (Pathwise UI and the kit's Heal, Encounters,
 # Loot), on their own test client (tests/ui/stub.lua): addon, what opens.
+# A priest with healing frames on, the options open; helpers to click a
+# button by its text and to scroll the page to the Profiles heading.
+HEAL_PROFILES = """
+        UnitClass = function() return "Priest", "PRIEST", 5 end
+        ns.Set("heal.enabled", true)
+        ns.Set("config.height", 880)
+        SlashCmdList.PATHWISEHEAL("")
+        local function clickText(text)
+            for _, f in ipairs(stub_frames()) do
+                if f.shown and f.pwText and f.pwText:GetText() == text and f.scripts and f.scripts.OnClick then f.scripts.OnClick(f, "LeftButton") return end
+            end
+        end
+        local function atProfiles()
+            for _, f in ipairs(stub_frames()) do
+                if f.shown and f.text and f.text.GetText and f.text:GetText() == "Profiles" then
+                    local body = f.parent
+                    local sc = body and rawget(body, "scrollParent")
+                    local top, ftop = body:GetTop(), f:GetTop()
+                    if sc and top and ftop then sc:ScrollTo(math.max(0, top - ftop - 4), true) end
+                end
+            end
+        end
+"""
+
 KIT_SCENES = {
     "ui-options": ("PathwiseUI", 'SlashCmdList.PATHWISEUI("")'),
     "loot-browser": ("Pathwise_Loot", "ns.LootBrowser.Show()"),
     "loot-options": ("Pathwise_Loot", 'SlashCmdList.PATHWISELOOT("options")'),
     "heal-options": ("Pathwise_Heal", 'SlashCmdList.PATHWISEHEAL("")'),
     "encounters-options": ("Pathwise_Encounters", 'SlashCmdList.PATHWISEENCOUNTERS("")'),
-    # A priest with a PvE and a PvP profile, the options at Profiles.
-    "heal-profiles": ("Pathwise_Heal", """
-        UnitClass = function() return "Priest", "PRIEST", 5 end
-        ns.Set("heal.enabled", true)
-        local C = ns.HealClicks
-        C.NewProfile("PvE") C.Defaults(true)
-        C.NewProfile("PvP")
-        C.Set("1", "Flash Heal") C.Set("2", "Power Word: Shield") C.Set("shift-2", "Dispel Magic")
-        C.Set("ctrl-1", C.TARGET) C.Set("4", "Psychic Scream")
-        ns.Set("config.height", 880)
-        SlashCmdList.PATHWISEHEAL("")
+    # Pathwise Heal's profiles, step by step: Default to start; Create a
+    # profile opens a box to name it; Save adds it, switched to and empty.
+    "heal-profiles": ("Pathwise_Heal", HEAL_PROFILES + "atProfiles()"),
+    "heal-profiles-name": ("Pathwise_Heal", HEAL_PROFILES + """
+        clickText("Create a profile")
         for _, f in ipairs(stub_frames()) do
-            if f.shown and f.text and f.text.GetText and f.text:GetText() == "Profiles" then
-                local body = f.parent
-                local sc = body and rawget(body, "scrollParent")
-                local top, ftop = body:GetTop(), f:GetTop()
-                if sc and top and ftop then sc:ScrollTo(math.max(0, top - ftop - 4), true) end
-            end
-        end"""),
+            if f.shown and f.label and f.label.GetText and f.label:GetText() == "Name your profile" then f.box:SetText("Raid healing") end
+        end
+        atProfiles()"""),
+    "heal-profiles-new": ("Pathwise_Heal", HEAL_PROFILES + """
+        clickText("Create a profile")
+        ns.HealClicks.NewProfile("Raid healing") ns.HealClicks.creating = nil
+        ns.Config.Render()
+        atProfiles()"""),
 }
 
 

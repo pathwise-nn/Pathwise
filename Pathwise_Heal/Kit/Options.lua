@@ -43,7 +43,7 @@ C.CATEGORIES = {} -- filled by the addon's Pages.lua
 --       { "bind", label, combo }            a click-casting box for one mouse combo
 --       { "hotkey", label, slot }           a hover key: a box that takes the key you
 --                                           press, and a spell box beside it (HealClicks)
---       { "field", label, onApply(text) -> true to empty it, note, buttonLabel }
+--       { "field", label, onApply(text) -> true to empty it, note, buttonLabel, focus }
 --                                           a row with a text box and its button on the right
 --       { "action", label, buttonLabel, onClick, note, kind }
 --                                           a row with one button on the right
@@ -615,6 +615,8 @@ function C.Render()
 			b.pwText:SetText(r[5] or "Apply")
 			b:Fit()
 			f.box:SetWidth(FIELD_W - (b:GetWidth() or 64) - 6)
+			-- focus: the box takes the keyboard as it appears (type the name straight away).
+			if r[6] and f.box.SetFocus and not (f.box.HasFocus and f.box:HasFocus()) then f.box:SetFocus() end
 			b:SetScript("OnClick", function()
 				if r[3](f.box:GetText()) then f.box:SetText("") f.box:ClearFocus() C.Render() end
 			end)
