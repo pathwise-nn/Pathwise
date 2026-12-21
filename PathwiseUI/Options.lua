@@ -32,7 +32,7 @@ C.CATEGORIES = {} -- filled by the addon's Pages.lua
 --       { "toggle", label, path, note }
 --       { "choice", label, path, { { label, value }, ... }, note }
 --       { "slider", label, path, min, max, step, "percent" | "count" }
---       { "input", key, hint, onApply(text), text }
+--       { "input", key, hint, onApply(text), text, buttonLabel }  (the button: "Apply" unless given)
 --       { "button", label, onClick, kind }
 --       { "copy", label, text, note }       read-only text to copy (Ctrl+C): a link
 --       { "color", label, name }            one of the theme's colors
@@ -673,6 +673,8 @@ function C.Render()
 			f.box:ClearAllPoints()
 			f.box:SetPoint("TOPLEFT", 0, -(hintH + 8))
 			f.box:SetText(r[5] or "")
+			f.apply.pwText:SetText(r[6] or "Apply")
+			f.apply:Fit()
 			f.apply:SetScript("OnClick", function()
 				if r[4](f.box:GetText()) then f.box:SetText("") f.box:ClearFocus() C.Render() end
 			end)

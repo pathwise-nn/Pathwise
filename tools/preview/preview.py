@@ -302,6 +302,25 @@ KIT_SCENES = {
     "loot-options": ("Pathwise_Loot", 'SlashCmdList.PATHWISELOOT("options")'),
     "heal-options": ("Pathwise_Heal", 'SlashCmdList.PATHWISEHEAL("")'),
     "encounters-options": ("Pathwise_Encounters", 'SlashCmdList.PATHWISEENCOUNTERS("")'),
+    # A priest with a PvE and a PvP profile, the options at Click-casting.
+    "heal-profiles": ("Pathwise_Heal", """
+        UnitClass = function() return "Priest", "PRIEST", 5 end
+        ns.Set("heal.enabled", true)
+        local C = ns.HealClicks
+        C.NewProfile("PvE") C.Defaults(true)
+        C.NewProfile("PvP")
+        C.Set("1", "Flash Heal") C.Set("2", "Power Word: Shield") C.Set("shift-2", "Dispel Magic")
+        C.Set("ctrl-1", C.TARGET) C.Set("4", "Psychic Scream")
+        ns.Set("config.height", 880)
+        SlashCmdList.PATHWISEHEAL("")
+        for _, f in ipairs(stub_frames()) do
+            if f.shown and f.text and f.text.GetText and f.text:GetText() == "Click-casting" then
+                local body = f.parent
+                local sc = body and rawget(body, "scrollParent")
+                local top, ftop = body:GetTop(), f:GetTop()
+                if sc and top and ftop then sc:ScrollTo(math.max(0, top - ftop - 4), true) end
+            end
+        end"""),
 }
 
 
@@ -318,6 +337,7 @@ def run_kit(name, theme):
     if theme and ns.Theme is not None and ns.Theme.UseScheme is not None:
         ns.Theme.UseScheme(theme)
     stub.login(addon)
+    g.stub_frames = lambda: stub.frames
     rt.eval("function(ns) " + opener + " end")(ns)
     stub.advance(1)  # windows fade in
     items = [{k: it[k] for k in it} for it in lua_list(render.Dump())]

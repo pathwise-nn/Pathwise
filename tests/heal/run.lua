@@ -60,6 +60,7 @@ assert(loadfile(ROOT .. "/tests/heal/heal.lua"))(h)
 assert(loadfile(ROOT .. "/tests/heal/split.lua"))(h)
 assert(loadfile(ROOT .. "/tests/heal/auras.lua"))(h)
 assert(loadfile(ROOT .. "/tests/heal/keys.lua"))(h)
+assert(loadfile(ROOT .. "/tests/heal/profiles.lua"))(h)
 
 for _, t in ipairs(tests) do
 	local okRun, err = pcall(t.fn)

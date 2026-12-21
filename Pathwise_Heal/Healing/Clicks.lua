@@ -283,6 +283,145 @@ function C.Set(combo, value)
 end
 
 ---------------------------------------------------------------------------
+-- Profiles: named sets of clicks, hover keys and spec (PvE, PvP, Raid...),
+-- per character, swapped from the options page or /pwheal profile <name>
+-- (a macro works too). A new profile starts empty: every click cleared, no
+-- hover keys, so the preset fills nothing in until you ask for it (Use the
+-- preset). The character's first set is "Default".
+--
+-- The active profile's set stays where the rest of this file reads it
+-- (C.Data().binds, .auto, .cleared, .keys, .spec); the others wait in
+-- C.Data().profiles[name]. A switch moves the active set into profiles and
+-- the chosen one out, so no table is ever in both places (saved variables
+-- would write it twice, and the two copies would part on the next login).
+-- In a fight the frames keep the old clicks until it ends (attributes can't
+-- change in combat); the options page shows the new ones at once.
+---------------------------------------------------------------------------
+
+C.DEFAULT_PROFILE = "Default"
+C.MAX_NAME = 24
+local FIELDS = { "binds", "auto", "cleared", "keys", "spec" }
+
+local function stored()
+	local d = C.Data()
+	d.profiles = type(d.profiles) == "table" and d.profiles or {}
+	return d.profiles, d
+end
+
+-- The active profile's name.
+function C.Profile()
+	local d = C.Data()
+	return type(d.profile) == "string" and d.profile or C.DEFAULT_PROFILE
+end
+
+-- Every profile's name, the active one too, in alphabetical order.
+function C.Profiles()
+	local active = C.Profile()
+	local list = { active }
+	for name, p in pairs(stored()) do
+		if type(name) == "string" and type(p) == "table" and name ~= active then list[#list + 1] = name end
+	end
+	table.sort(list, function(a, b) return a:lower() < b:lower() end)
+	return list
+end
+
+-- A profile's name as stored, found whatever its capitals; or nil.
+function C.FindProfile(name)
+	if type(name) ~= "string" then return nil end
+	local low = name:lower()
+	for _, n in ipairs(C.Profiles()) do if n:lower() == low then return n end end
+	return nil
+end
+
+-- Typed text -> a profile name: trimmed, one space between words, no
+-- escape codes, at most C.MAX_NAME letters. nil when nothing is left.
+function C.ProfileName(text)
+	local name = tostring(text or ""):gsub("|", ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+	if #name > C.MAX_NAME then name = name:sub(1, C.MAX_NAME):gsub(" $", "") end
+	return name ~= "" and name or nil
+end
+
+-- The active set out to profiles, under its name.
+local function stash(d)
+	local p = {}
+	for _, f in ipairs(FIELDS) do p[f] = d[f] d[f] = nil end
+	stored()[C.Profile()] = p
+end
+
+-- A stored set in as the active one.
+local function unstash(d, name)
+	local list = stored()
+	local p = type(list[name]) == "table" and list[name] or {}
+	list[name] = nil
+	for _, f in ipairs(FIELDS) do d[f] = p[f] end
+	d.profile = name
+end
+
+local function switched(name)
+	C.Refresh() -- the preset's spells learned since, in what it filled; then the attributes
+	ns.Fire("SETTING_CHANGED", "heal.binds")
+	ns.Fire("HEAL_PROFILE", name)
+	if inCombat() then ns.Print(("profile %s: your clicks change when this fight ends."):format(name)) end
+end
+
+-- Switch to a profile (any capitals). -> true when it is the active one now.
+function C.UseProfile(name)
+	name = C.FindProfile(name)
+	if not name then return false end
+	if name == C.Profile() then return true end
+	local d = C.Data()
+	stash(d)
+	unstash(d, name)
+	switched(name)
+	return true
+end
+
+-- A new, empty profile, switched to. -> true when made (false, with a line
+-- in chat, for no name or one already taken).
+function C.NewProfile(text)
+	local name = C.ProfileName(text)
+	if not name then ns.Print("give the profile a name first.") return false end
+	local taken = C.FindProfile(name)
+	if taken then ns.Print(("there's already a profile named %s."):format(taken)) return false end
+	local d = C.Data()
+	stash(d)
+	local cleared = {}
+	for _, c in ipairs(C.COMBOS) do cleared[c[1]] = true end
+	stored()[name] = { binds = {}, auto = {}, cleared = cleared, keys = {} }
+	unstash(d, name)
+	switched(name)
+	return true
+end
+
+-- Delete a profile; the last one can't go. Deleting the active one switches
+-- to the first of the others. -> true when deleted.
+function C.DeleteProfile(name)
+	name = C.FindProfile(name)
+	local all = C.Profiles()
+	if not name or #all < 2 then return false end
+	if name == C.Profile() then
+		for _, other in ipairs(all) do
+			if other ~= name then C.UseProfile(other) break end
+		end
+	end
+	stored()[name] = nil
+	ns.Fire("SETTING_CHANGED", "heal.binds")
+	return true
+end
+
+-- /pwheal profile <name>: switch (a macro works too); alone: the list.
+ns.Commands = ns.Commands or {}
+ns.Commands.profile = function(rest)
+	local want = C.ProfileName(rest)
+	if want then
+		if C.UseProfile(want) then ns.Print(("profile: %s."):format(C.Profile()))
+		else ns.Print(("no profile named %s. Yours: %s."):format(want, table.concat(C.Profiles(), ", "))) end
+		return
+	end
+	ns.Print(("profile: %s. Yours: %s. Switch with /pwheal profile <name>."):format(C.Profile(), table.concat(C.Profiles(), ", ")))
+end
+
+---------------------------------------------------------------------------
 -- Hover keys: a keyboard key (with Shift, Ctrl or Alt if you like) that
 -- casts a spell on whoever your mouse is over, like Clique or HealBot. Your
 -- own, empty until you set them, and kept per spec (Holy and Discipline each

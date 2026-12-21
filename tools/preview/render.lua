@@ -46,8 +46,10 @@ function Widget:SetText(t)
 	local m = rawget(self, "mirror")
 	if not m then
 		m = self:CreateFontString(nil, "OVERLAY")
+		-- The box's font: set directly, else from a font object, else the default.
 		local f = rawget(self, "boxFont")
-		if f then m:SetFont(f[1], f[2], f[3]) end
+		if not f and rawget(self, "font") then f = { rawget(self, "font"), rawget(self, "fontSize"), rawget(self, "fontFlags") } end
+		if f then m:SetFont(f[1], f[2], f[3]) else m:SetFontObject(nil) end
 		m:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
 		m:SetJustifyH("LEFT")
 		m:SetJustifyV("TOP")
@@ -83,6 +85,10 @@ function Widget:SetScrollChild(child)
 	rawset(self, "scrollChild", child)
 	rawset(child, "scrollParent", self)
 end
+
+-- The scroll position (the kit's test frames don't keep one).
+function Widget:SetVerticalScroll(v) rawset(self, "vscroll", tonumber(v) or 0) end
+function Widget:GetVerticalScroll() return rawget(self, "vscroll") or 0 end
 
 -- The points a region is placed by: its own, or a scroll child's.
 local function pointsOf(region)

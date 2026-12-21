@@ -53,6 +53,20 @@ C.CATEGORIES = {
 			{ "heading", "Click-casting" },
 		}) do if r then rows[#rows + 1] = r end end
 		local C = ns.HealClicks
+		-- Profiles: PvE, PvP, Raid... each its own clicks, hover keys and spec.
+		local profiles = {}
+		for _, name in ipairs(C.Profiles()) do profiles[#profiles + 1] = { name, name } end
+		rows[#rows + 1] = { "dropdown", "Profile", { get = C.Profile, set = function(v) C.UseProfile(v) end }, profiles,
+			"Each profile keeps its own clicks, hover keys and spec. Switch here, or type /pwheal profile and its name (a macro works too)." }
+		rows[#rows + 1] = { "input", "healprofile", "New profile: name it (PvE, PvP, Raid...) and save. It starts empty: assign its spells below, or use the preset.", C.NewProfile, nil, "Save" }
+		if #profiles > 1 then
+			local name = C.Profile()
+			if C.deleting == name then
+				rows[#rows + 1] = { "button", ("Delete %s for good (click again)"):format(name), function() C.deleting = nil C.DeleteProfile(name) end, "accent" }
+			else
+				rows[#rows + 1] = { "button", ("Delete the %s profile"):format(name), function() C.deleting = name end }
+			end
+		end
 		local spec, how = C.Spec()
 		local options = { { "Follow my talents", "auto" } }
 		for _, s in ipairs(C.Specs()) do options[#options + 1] = { s.label, s.key } end

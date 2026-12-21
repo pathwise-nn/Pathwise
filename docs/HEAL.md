@@ -18,6 +18,12 @@ or its minimap button.
   each casting a spell on whoever your mouse is over, in a fight too. Up to
   10, kept per spec. Over a healing frame they replace what the key does
   elsewhere.
+- Profiles: named sets of clicks, hover keys and spec (PvE, PvP, Raid...),
+  per character. Your first set is Default. Name a new one under /pwheal >
+  Healing > Click-casting and Save: it starts empty, for the spells you
+  assign (or Use the preset to fill it). Switch with the Profile dropdown or
+  /pwheal profile <name>, which works in a macro. In a fight the frames keep
+  the old clicks until it ends.
 - Trinkets: a click or a hover key can use your top or bottom trinket on
   the person (type trinket 1 or trinket 2, or drag a worn trinket from your
   character pane onto the box). Whatever trinket is in that slot is used.
