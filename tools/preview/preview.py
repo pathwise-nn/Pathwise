@@ -302,7 +302,7 @@ KIT_SCENES = {
     "loot-options": ("Pathwise_Loot", 'SlashCmdList.PATHWISELOOT("options")'),
     "heal-options": ("Pathwise_Heal", 'SlashCmdList.PATHWISEHEAL("")'),
     "encounters-options": ("Pathwise_Encounters", 'SlashCmdList.PATHWISEENCOUNTERS("")'),
-    # A priest with a PvE and a PvP profile, the options at Click-casting.
+    # A priest with a PvE and a PvP profile, the options at Profiles.
     "heal-profiles": ("Pathwise_Heal", """
         UnitClass = function() return "Priest", "PRIEST", 5 end
         ns.Set("heal.enabled", true)
@@ -314,7 +314,7 @@ KIT_SCENES = {
         ns.Set("config.height", 880)
         SlashCmdList.PATHWISEHEAL("")
         for _, f in ipairs(stub_frames()) do
-            if f.shown and f.text and f.text.GetText and f.text:GetText() == "Click-casting" then
+            if f.shown and f.text and f.text.GetText and f.text:GetText() == "Profiles" then
                 local body = f.parent
                 local sc = body and rawget(body, "scrollParent")
                 local top, ftop = body:GetTop(), f:GetTop()

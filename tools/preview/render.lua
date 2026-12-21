@@ -35,6 +35,10 @@ function Widget:CreateTexture(_, layer, _, sub) return stamp(baseTexture(self), 
 function Widget:CreateFontString(name, layer, template) return stamp(baseFont(self, name, layer, template), layer or "OVERLAY", 0) end
 -- An edit box's text (a copy box): drawn by a font string of its own, as
 -- the game draws it, wrapped at any character (a code has no spaces).
+-- How the box lays its text out: multi-line (a copy box) from the top left,
+-- wrapped; one line (most boxes) in the middle, inside its insets.
+function Widget:SetMultiLine(on) rawset(self, "multiLine", on and true or false) end
+function Widget:SetTextInsets(l, r, t, b) rawset(self, "insets", { l or 0, r or 0, t or 0, b or 0 }) end
 local baseSetFont, baseSetText = Widget.SetFont, Widget.SetText
 function Widget:SetFont(path, size, flags)
 	if self.kind == "EditBox" then rawset(self, "boxFont", { path, size, flags }) end
@@ -50,11 +54,25 @@ function Widget:SetText(t)
 		local f = rawget(self, "boxFont")
 		if not f and rawget(self, "font") then f = { rawget(self, "font"), rawget(self, "fontSize"), rawget(self, "fontFlags") } end
 		if f then m:SetFont(f[1], f[2], f[3]) else m:SetFontObject(nil) end
-		m:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
 		m:SetJustifyH("LEFT")
-		m:SetJustifyV("TOP")
-		m:SetWordWrap(true)
+		if rawget(self, "multiLine") then
+			m:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
+			m:SetJustifyV("TOP")
+			m:SetWordWrap(true)
+		else
+			local i = rawget(self, "insets") or { 0, 0, 0, 0 }
+			m:SetPoint("LEFT", self, "LEFT", i[1], 0)
+			m:SetPoint("RIGHT", self, "RIGHT", -i[2], 0)
+			m:SetJustifyV("MIDDLE")
+			m:SetWordWrap(false)
+		end
 		rawset(self, "mirror", m)
+	end
+	if not rawget(self, "multiLine") then
+		local c = rawget(self, "textColor")
+		if c then m:SetTextColor(c[1], c[2], c[3], c[4] or 1) end
+		m:SetText(tostring(t or ""))
+		return
 	end
 	local c = rawget(self, "textColor")
 	if c then m:SetTextColor(c[1], c[2], c[3], c[4] or 1) end

@@ -49,30 +49,34 @@ C.CATEGORIES = {
 			{ "button", "Put them back where they were", function() H.ResetPosition() end },
 			{ "toggle", "Hide the game's party and raid frames", "heal.hideGame", "Off brings them back after a reload." },
 			_G.PathwiseUI and { "toggle", "Hide Pathwise UI's party frames", "heal.hideParty", "Off: Pathwise UI's party frames show alongside these. On: only these." } or false, -- false, not nil: ipairs stops at nil
-
-			{ "heading", "Click-casting" },
 		}) do if r then rows[#rows + 1] = r end end
 		local C = ns.HealClicks
 		-- Profiles: PvE, PvP, Raid... each its own clicks, hover keys and spec.
+		-- The right-hand controls line up with the click boxes below (190 wide).
+		local WIDE = 190
+		rows[#rows + 1] = { "heading", "Profiles" }
 		local profiles = {}
 		for _, name in ipairs(C.Profiles()) do profiles[#profiles + 1] = { name, name } end
 		rows[#rows + 1] = { "dropdown", "Profile", { get = C.Profile, set = function(v) C.UseProfile(v) end }, profiles,
-			"Each profile keeps its own clicks, hover keys and spec. Switch here, or type /pwheal profile and its name (a macro works too)." }
-		rows[#rows + 1] = { "input", "healprofile", "New profile: name it (PvE, PvP, Raid...) and save. It starts empty: assign its spells below, or use the preset.", C.NewProfile, nil, "Save" }
+			"Each profile keeps its own clicks, hover keys and spec. Switch here, or with /pwheal profile and its name (a macro works too).", WIDE }
+		rows[#rows + 1] = { "field", "New profile", C.NewProfile, "Name it (PvE, PvP, Raid...) and save. It starts empty: assign its spells below, or use the preset.", "Save" }
 		if #profiles > 1 then
 			local name = C.Profile()
 			if C.deleting == name then
-				rows[#rows + 1] = { "button", ("Delete %s for good (click again)"):format(name), function() C.deleting = nil C.DeleteProfile(name) end, "accent" }
+				rows[#rows + 1] = { "action", ("Delete %s?"):format(name), "Delete for good", function() C.deleting = nil C.DeleteProfile(name) end,
+					"Its clicks and hover keys go with it. Click again to delete.", "accent" }
 			else
-				rows[#rows + 1] = { "button", ("Delete the %s profile"):format(name), function() C.deleting = name end }
+				rows[#rows + 1] = { "action", "Delete this profile", ("Delete %s"):format(name), function() C.deleting = name end,
+					"Your other profiles stay. The last one can't be deleted." }
 			end
 		end
+		rows[#rows + 1] = { "heading", "Click-casting" }
 		local spec, how = C.Spec()
 		local options = { { "Follow my talents", "auto" } }
 		for _, s in ipairs(C.Specs()) do options[#options + 1] = { s.label, s.key } end
 		rows[#rows + 1] = { "dropdown", "Spec", { get = function() return how == "chosen" and spec.key or "auto" end, set = C.SetSpec }, options,
 			("Your clicks follow the %s preset%s. Its spells fill in as you learn them; a click you set yourself is never changed."):format(spec.label,
-				how == "auto" and " (from your talents)" or "") }
+				how == "auto" and " (from your talents)" or ""), WIDE }
 		local talents = {}
 		for _, list in pairs(spec.binds) do
 			for _, name in ipairs(list) do

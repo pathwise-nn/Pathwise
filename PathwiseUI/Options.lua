@@ -32,7 +32,7 @@ C.CATEGORIES = {} -- filled by the addon's Pages.lua
 --       { "toggle", label, path, note }
 --       { "choice", label, path, { { label, value }, ... }, note }
 --       { "slider", label, path, min, max, step, "percent" | "count" }
---       { "input", key, hint, onApply(text), text, buttonLabel }  (the button: "Apply" unless given)
+--       { "input", key, hint, onApply(text), text }
 --       { "button", label, onClick, kind }
 --       { "copy", label, text, note }       read-only text to copy (Ctrl+C): a link
 --       { "color", label, name }            one of the theme's colors
@@ -41,7 +41,11 @@ C.CATEGORIES = {} -- filled by the addon's Pages.lua
 --       { "bind", label, combo }            a click-casting box for one mouse combo
 --       { "hotkey", label, slot }           a hover key: a box that takes the key you
 --                                           press, and a spell box beside it (HealClicks)
---       { "dropdown", label, path, { { label, value }, ... }, note }
+--       { "field", label, onApply(text) -> true to empty it, note, buttonLabel }
+--                                           a row with a text box and its button on the right
+--       { "action", label, buttonLabel, onClick, note, kind }
+--                                           a row with one button on the right
+--       { "dropdown", label, path, { { label, value }, ... }, note, width }
 --                                           (path may be { get = fn, set = fn } for
 --                                           a value kept elsewhere, per character)
 --       { "item", link, card }              an item's card, as in Pathwise's recipe book
@@ -193,6 +197,35 @@ function makers.choice()
 		local g = T.Segmented(f)
 		g:SetPoint("TOPRIGHT", 0, -6)
 		return g
+	end)
+end
+-- The right-hand controls of a row line up: a box and its button take the
+-- same width as a click-casting box (FIELD_W), right edges together.
+local FIELD_W = 190
+function makers.field()
+	return makeRow(function(f)
+		local e = CreateFrame("EditBox", nil, f)
+		e:SetAutoFocus(false)
+		e:SetHeight(26)
+		T.Panel(e, "bg2", nil, nil, T.RADIUS.card)
+		T.Font(e, "body")
+		e:SetTextInsets(8, 8, 0, 0)
+		e:SetScript("OnEditFocusGained", function(self) T.SetBorder(self, "accent") end)
+		e:SetScript("OnEditFocusLost", function(self) T.SetBorder(self, "border") end)
+		e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+		local b = T.Button(f, "Apply", "accent")
+		b:SetPoint("TOPRIGHT", 0, -6)
+		e:SetPoint("TOPRIGHT", b, "TOPLEFT", -6, 0)
+		e:SetScript("OnEnterPressed", function() b:Click() end)
+		f.box = e
+		return b
+	end)
+end
+function makers.action()
+	return makeRow(function(f)
+		local b = T.Button(f, "", "default")
+		b:SetPoint("TOPRIGHT", 0, -6)
+		return b
 	end)
 end
 function makers.dropdown()
@@ -573,6 +606,30 @@ function C.Render()
 			end
 			f:SetHeight(h)
 			place(f, h)
+		elseif kind == "field" then
+			local f = take("field", makers.field)
+			f.label:SetText(r[2])
+			local b = f.control
+			b.pwText:SetText(r[5] or "Apply")
+			b:Fit()
+			f.box:SetWidth(FIELD_W - (b:GetWidth() or 64) - 6)
+			b:SetScript("OnClick", function()
+				if r[3](f.box:GetText()) then f.box:SetText("") f.box:ClearFocus() C.Render() end
+			end)
+			local h = 38 + noteHeight(f, r[4], FIELD_W + 12)
+			f:SetHeight(h)
+			place(f, h)
+		elseif kind == "action" then
+			local f = take("action", makers.action)
+			f.label:SetText(r[2])
+			local b = f.control
+			b.pwText:SetText(r[3])
+			b:SetKind(r[6] or "default")
+			b:Fit()
+			b:SetScript("OnClick", function() r[4]() C.Render() end)
+			local h = 38 + noteHeight(f, r[5], (b:GetWidth() or 64) + 12)
+			f:SetHeight(h)
+			place(f, h)
 		elseif kind == "dropdown" then
 			local f = take("dropdown", makers.dropdown)
 			local path = r[3]
@@ -585,9 +642,10 @@ function C.Render()
 			-- A value no longer offered (an older setting) shows as the second choice: Default.
 			f.control:SetOptions(r[4], known and now or (r[4][2] or r[4][1])[2])
 			f.control.pwOnPick = function(v) set(v) end
+			f.control:SetWidth(r[6] or 150)
 			f.note:ClearAllPoints()
 			f.note:SetPoint("TOPLEFT", 0, -28)
-			local h = 38 + noteHeight(f, r[5], 162)
+			local h = 38 + noteHeight(f, r[5], (r[6] or 150) + 12)
 			f:SetHeight(h)
 			place(f, h)
 		elseif kind == "slider" then
@@ -673,8 +731,6 @@ function C.Render()
 			f.box:ClearAllPoints()
 			f.box:SetPoint("TOPLEFT", 0, -(hintH + 8))
 			f.box:SetText(r[5] or "")
-			f.apply.pwText:SetText(r[6] or "Apply")
-			f.apply:Fit()
 			f.apply:SetScript("OnClick", function()
 				if r[4](f.box:GetText()) then f.box:SetText("") f.box:ClearFocus() C.Render() end
 			end)

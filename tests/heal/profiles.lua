@@ -169,37 +169,42 @@ test("profiles: /pwheal profile switches (a macro works too) or lists them", fun
 	ok(h.lastPrint(stub):find("Yours: Default, PvP", 1, true), h.lastPrint(stub))
 end)
 
-test("profiles: the options page names, saves, switches and deletes them", function()
+test("profiles: the options page names, saves, switches and deletes them, its controls in line", function()
 	local stub, ns = fresh(priest)
 	ns.Set("heal.enabled", true)
 	local C = ns.HealClicks
 	ns.Config.Show("heal")
+	local function row(label)
+		for _, f in ipairs(stub.frames) do
+			if f.shown and f.label and f.label.GetText and f.label:GetText() == label then return f end
+		end
+	end
 	local texts = table.concat(stub.texts(), " | ")
-	ok(texts:find("New profile: name it", 1, true), texts)
-	ok(not texts:find("Delete the", 1, true), "one profile: nothing to delete")
-	-- The name box and its Save button.
-	local input
-	for _, f in ipairs(stub.frames) do if f.shown and f.box and f.apply and f.hint and f.hint:GetText():find("New profile", 1, true) then input = f end end
-	ok(input, "the box")
-	eq(input.apply.pwText:GetText(), "Save")
-	input.box:SetText("PvE")
-	input.apply.scripts.OnClick(input.apply)
+	ok(texts:find("Profiles", 1, true) and texts:find("Click-casting", 1, true), texts)
+	ok(not row("Delete this profile"), "one profile: nothing to delete")
+	-- The name box and its Save button, on the right of their row.
+	local field = row("New profile")
+	ok(field and field.box, "the New profile row")
+	eq(field.control.pwText:GetText(), "Save")
+	-- Lined up: the box and Save take a click box's width; dropdowns too.
+	eq(field.box:GetWidth() + 6 + field.control:GetWidth(), 190, "box and button: 190 wide together")
+	eq(row("Profile").control:GetWidth(), 190, "the profile dropdown")
+	eq(row("Spec").control:GetWidth(), 190, "the spec dropdown")
+	eq(row("Left click").box:GetWidth(), 190, "a click box")
+	field.box:SetText("PvE")
+	field.control.scripts.OnClick(field.control)
 	eq(C.Profile(), "PvE", "saved and switched to")
-	eq(input.box:GetText(), "", "the box empties")
+	eq(row("New profile").box:GetText(), "", "the box empties")
 	-- The dropdown switches back.
-	local drop
-	for _, f in ipairs(stub.frames) do if f.shown and f.label and f.label:GetText() == "Profile" and f.control and f.control.pwOnPick then drop = f end end
-	ok(drop, "the profile dropdown")
+	local drop = row("Profile")
+	ok(drop and drop.control.pwOnPick, "the profile dropdown")
 	drop.control.pwOnPick("Default")
 	eq(C.Profile(), "Default")
 	-- Delete asks twice.
-	ok(stub.clickLabel("Delete the Default profile"))
+	ok(row("Delete this profile"), "two profiles: Delete")
+	ok(stub.clickLabel("Delete Default"))
 	eq(#C.Profiles(), 2, "not yet")
-	ok(stub.clickLabel("Delete Default for good (click again)"))
+	ok(row("Delete Default?"), "asks")
+	ok(stub.clickLabel("Delete for good"))
 	eq(table.concat(C.Profiles(), ","), "PvE")
-	-- Other addons' boxes still say Apply.
-	ns.Config.Show("colors")
-	for _, f in ipairs(stub.frames) do
-		if f.shown and f.box and f.apply and f.hint and f.hint:GetText():find("scheme code", 1, true) then eq(f.apply.pwText:GetText(), "Apply") end
-	end
 end)
