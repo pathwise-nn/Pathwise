@@ -6,6 +6,8 @@ that version's section.
 
 ## Unreleased
 
+## 0.3.32 (2026-12-21)
+
 ### Pathwise Heal: profiles
 - Keep different spells for different purposes, in profiles you name
   yourself. Each profile has its own clicks, hover keys and spec.
