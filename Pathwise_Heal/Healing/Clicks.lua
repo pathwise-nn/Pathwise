@@ -13,13 +13,32 @@ local ADDON, ns = ...
 local C = {}
 ns.HealClicks = C
 
-C.COMBOS = {
-	{ "1", "Left click" }, { "2", "Right click" }, { "3", "Middle click" },
-	{ "shift-1", "Shift + left" }, { "shift-2", "Shift + right" },
-	{ "ctrl-1", "Ctrl + left" }, { "ctrl-2", "Ctrl + right" },
-	{ "alt-1", "Alt + left" }, { "alt-2", "Alt + right" },
-	{ "4", "Mouse button 4" }, { "5", "Mouse button 5" },
-}
+-- Every click a healing frame can tell apart: mouse buttons 1-5, alone or
+-- with any of Alt, Ctrl and Shift. A combo is the secure button's own prefix
+-- and button ("ctrl-shift-4" -> "ctrl-shift-type4"), its modifiers in the
+-- order the game reads them (SecureTemplates.lua,
+-- SecureButton_GetModifierPrefix: alt-ctrl-shift-). Grouped by modifier,
+-- the way the options page lists the ones you use. The presets fill only
+-- some; you add the rest with Create a keybind.
+C.BUTTONS = { "Left click", "Right click", "Middle click", "Mouse button 4", "Mouse button 5" }
+local MODS = { "", "shift-", "ctrl-", "alt-", "ctrl-shift-", "alt-shift-", "alt-ctrl-", "alt-ctrl-shift-" }
+local MOD_WORD = { alt = "Alt", ctrl = "Ctrl", shift = "Shift", meta = "Cmd" }
+-- "alt-ctrl-" -> "Alt + Ctrl + "
+local function modLabel(prefix)
+	local out = ""
+	for m in prefix:gmatch("(%a+)%-") do out = out .. (MOD_WORD[m] or m) .. " + " end
+	return out
+end
+C.COMBOS = {}
+local comboLabel = {}
+for _, mod in ipairs(MODS) do
+	for i, name in ipairs(C.BUTTONS) do
+		local combo, label = mod .. i, modLabel(mod) .. name
+		C.COMBOS[#C.COMBOS + 1] = { combo, label }
+		comboLabel[combo] = label
+	end
+end
+function C.ComboLabel(combo) return comboLabel[combo] end
 C.TARGET, C.MENU = "@target", "@menu"
 -- Your worn trinkets, by slot (13 the top one, 14 the bottom one in the
 -- character pane): used on whoever you click, as a secure "item" action
@@ -283,6 +302,147 @@ function C.Set(combo, value)
 end
 
 ---------------------------------------------------------------------------
+-- Profiles: named sets of clicks, hover keys and spec (PvE, PvP, Raid...),
+-- per character, swapped from the options page or /pwheal profile <name>
+-- (a macro works too). A new profile starts empty: every click cleared, no
+-- hover keys, so the preset fills nothing in until you ask for it (Use the
+-- preset). The character's first set is "Default".
+--
+-- The active profile's set stays where the rest of this file reads it
+-- (C.Data().binds, .auto, .cleared, .keys, .spec); the others wait in
+-- C.Data().profiles[name]. A switch moves the active set into profiles and
+-- the chosen one out, so no table is ever in both places (saved variables
+-- would write it twice, and the two copies would part on the next login).
+-- In a fight the frames keep the old clicks until it ends (attributes can't
+-- change in combat); the options page shows the new ones at once.
+---------------------------------------------------------------------------
+
+C.DEFAULT_PROFILE = "Default"
+C.MAX_NAME = 24
+local FIELDS = { "binds", "auto", "cleared", "keys", "spec" }
+
+local function stored()
+	local d = C.Data()
+	d.profiles = type(d.profiles) == "table" and d.profiles or {}
+	return d.profiles, d
+end
+
+-- The active profile's name.
+function C.Profile()
+	local d = C.Data()
+	return type(d.profile) == "string" and d.profile or C.DEFAULT_PROFILE
+end
+
+-- Every profile's name, the active one too, in alphabetical order.
+function C.Profiles()
+	local active = C.Profile()
+	local list = { active }
+	for name, p in pairs(stored()) do
+		if type(name) == "string" and type(p) == "table" and name ~= active then list[#list + 1] = name end
+	end
+	table.sort(list, function(a, b) return a:lower() < b:lower() end)
+	return list
+end
+
+-- A profile's name as stored, found whatever its capitals; or nil.
+function C.FindProfile(name)
+	if type(name) ~= "string" then return nil end
+	local low = name:lower()
+	for _, n in ipairs(C.Profiles()) do if n:lower() == low then return n end end
+	return nil
+end
+
+-- Typed text -> a profile name: trimmed, one space between words, no
+-- escape codes, at most C.MAX_NAME letters. nil when nothing is left.
+function C.ProfileName(text)
+	local name = tostring(text or ""):gsub("|", ""):gsub("%s+", " "):gsub("^ ", ""):gsub(" $", "")
+	if #name > C.MAX_NAME then name = name:sub(1, C.MAX_NAME):gsub(" $", "") end
+	return name ~= "" and name or nil
+end
+
+-- The active set out to profiles, under its name.
+local function stash(d)
+	local p = {}
+	for _, f in ipairs(FIELDS) do p[f] = d[f] d[f] = nil end
+	stored()[C.Profile()] = p
+end
+
+-- A stored set in as the active one.
+local function unstash(d, name)
+	local list = stored()
+	local p = type(list[name]) == "table" and list[name] or {}
+	list[name] = nil
+	for _, f in ipairs(FIELDS) do d[f] = p[f] end
+	d.profile = name
+end
+
+local function switched(name)
+	-- A keybind half made (or a note about one) belongs to the old profile.
+	C.capturing, C.newBind, C.bindNote, C.focusBind = nil, nil, nil, nil
+	C.Refresh() -- the preset's spells learned since, in what it filled; then the attributes
+	ns.Fire("SETTING_CHANGED", "heal.binds")
+	ns.Fire("HEAL_PROFILE", name)
+	if inCombat() then ns.Print(("profile %s: your clicks change when this fight ends."):format(name)) end
+end
+
+-- Switch to a profile (any capitals). -> true when it is the active one now.
+function C.UseProfile(name)
+	name = C.FindProfile(name)
+	if not name then return false end
+	if name == C.Profile() then return true end
+	local d = C.Data()
+	stash(d)
+	unstash(d, name)
+	switched(name)
+	return true
+end
+
+-- A new, empty profile, switched to. -> true when made (false, with a line
+-- in chat, for no name or one already taken).
+function C.NewProfile(text)
+	local name = C.ProfileName(text)
+	if not name then ns.Print("give the profile a name first.") return false end
+	local taken = C.FindProfile(name)
+	if taken then ns.Print(("there's already a profile named %s."):format(taken)) return false end
+	local d = C.Data()
+	stash(d)
+	local cleared = {}
+	for _, c in ipairs(C.COMBOS) do cleared[c[1]] = true end
+	stored()[name] = { binds = {}, auto = {}, cleared = cleared, keys = {} }
+	unstash(d, name)
+	switched(name)
+	return true
+end
+
+-- Delete a profile; the last one can't go. Deleting the active one switches
+-- to the first of the others. -> true when deleted.
+function C.DeleteProfile(name)
+	name = C.FindProfile(name)
+	local all = C.Profiles()
+	if not name or #all < 2 then return false end
+	if name == C.Profile() then
+		for _, other in ipairs(all) do
+			if other ~= name then C.UseProfile(other) break end
+		end
+	end
+	stored()[name] = nil
+	ns.Fire("SETTING_CHANGED", "heal.binds")
+	return true
+end
+
+-- /pwheal profile <name>: switch (a macro works too); alone: the list.
+ns.Commands = ns.Commands or {}
+ns.Commands.profile = function(rest)
+	local want = C.ProfileName(rest)
+	if want then
+		if C.UseProfile(want) then ns.Print(("profile: %s."):format(C.Profile()))
+		else ns.Print(("no profile named %s. Yours: %s."):format(want, table.concat(C.Profiles(), ", "))) end
+		return
+	end
+	ns.Print(("profile: %s. Yours: %s. Switch with /pwheal profile <name>."):format(C.Profile(), table.concat(C.Profiles(), ", ")))
+end
+
+---------------------------------------------------------------------------
 -- Hover keys: a keyboard key (with Shift, Ctrl or Alt if you like) that
 -- casts a spell on whoever your mouse is over, like Clique or HealBot. Your
 -- own, empty until you set them, and kept per spec (Holy and Discipline each
@@ -337,15 +497,34 @@ function C.SetKeySpell(slot, value)
 	keysChanged()
 end
 
--- "SHIFT-Q" -> "Shift + Q", in the game's words when it has them.
+-- "ALT-CTRL-Q" -> { alt = true, ctrl = true }, "Q"
+local CHORD_MOD = { ALT = "alt", CTRL = "ctrl", SHIFT = "shift", META = "meta" }
+local function splitChord(chord)
+	local mods, base = {}, chord
+	while true do
+		local m, rest = base:match("^(%u+)%-(.+)$")
+		if not (m and CHORD_MOD[m]) then break end
+		mods[CHORD_MOD[m]] = true
+		base = rest
+	end
+	return mods, base
+end
+local BASE_WORD = { MOUSEWHEELUP = "Mouse wheel up", MOUSEWHEELDOWN = "Mouse wheel down" }
+
+-- "SHIFT-Q" -> "Shift + Q", "CTRL-MOUSEWHEELUP" -> "Ctrl + Mouse wheel up";
+-- a key's own name in the game's words when it has them (Num Pad 1).
 function C.KeyLabel(key)
 	if type(key) ~= "string" or key == "" then return "" end
-	if GetBindingText then
-		local ok, t = pcall(GetBindingText, key)
-		if ok and type(t) == "string" and t ~= "" and t ~= key then return t end
+	local mods, base = splitChord(key)
+	local prefix = ""
+	for _, m in ipairs({ "alt", "ctrl", "shift", "meta" }) do if mods[m] then prefix = prefix .. MOD_WORD[m] .. " + " end end
+	local n = tonumber(base:match("^BUTTON(%d+)$"))
+	local word = BASE_WORD[base] or (n and (C.BUTTONS[n] or ("Mouse button " .. n)))
+	if not word and GetBindingText then
+		local ok, t = pcall(GetBindingText, base)
+		if ok and type(t) == "string" and t ~= "" then word = t end
 	end
-	local out = key:gsub("ALT%-", "Alt + "):gsub("CTRL%-", "Ctrl + "):gsub("SHIFT%-", "Shift + "):gsub("META%-", "Cmd + ")
-	return out
+	return prefix .. (word or base)
 end
 
 -- A key pressed while a key box listens -> the binding the game wants
@@ -362,6 +541,153 @@ function C.Chord(key)
 	if IsControlKeyDown and IsControlKeyDown() then p = p .. "CTRL-" end
 	if IsShiftKeyDown and IsShiftKeyDown() then p = p .. "SHIFT-" end
 	return p .. key
+end
+
+---------------------------------------------------------------------------
+-- Keybinds: the options page's one list of both, the way the game's own
+-- Key Bindings work. Create a keybind, press what you want (a mouse button
+-- on the box, the mouse wheel, or a key; with Alt, Ctrl or Shift if you
+-- like), then give it a spell. Mouse buttons 1-5 become the frame's own
+-- clicks (C.Set); anything else (keys, the wheel, buttons 6 and up) a
+-- hover key (C.MAX_KEYS of them, kept per spec). Nothing is saved until it
+-- has a spell.
+---------------------------------------------------------------------------
+
+-- A chord ("SHIFT-BUTTON4", "CTRL-Q", "MOUSEWHEELUP") -> "click", combo
+-- for mouse buttons 1-5, else "key", chord.
+function C.FromChord(chord)
+	if type(chord) ~= "string" or chord == "" then return nil end
+	local mods, base = splitChord(chord)
+	local n = tonumber(base:match("^BUTTON(%d+)$"))
+	if n and C.BUTTONS[n] and not mods.meta then
+		return "click", (mods.alt and "alt-" or "") .. (mods.ctrl and "ctrl-" or "") .. (mods.shift and "shift-" or "") .. n
+	end
+	return "key", chord
+end
+
+local function freeSlot()
+	for i = 1, C.MAX_KEYS do
+		if not C.Key(i) then return i end
+	end
+end
+
+-- Your keybinds, for the options page: clicks (grouped by modifier), then
+-- keys. Each { id, label, combo = } or { id, label, slot = , key = }.
+function C.Keybinds()
+	local out, store = {}, C.Store()
+	for _, c in ipairs(C.COMBOS) do
+		if store[c[1]] ~= nil then out[#out + 1] = { id = "c:" .. c[1], label = c[2], combo = c[1] } end
+	end
+	for i = 1, C.MAX_KEYS do
+		local key = C.Key(i)
+		if key then out[#out + 1] = { id = "k:" .. key, label = C.KeyLabel(key), slot = i, key = key } end
+	end
+	return out
+end
+
+-- What a keybind casts now.
+function C.KeybindGet(kb)
+	if kb.combo then return C.Get(kb.combo) end
+	if kb.slot then return select(2, C.Key(kb.slot)) end
+end
+
+-- A chord pressed in Create a keybind ->
+--   "new", kb: not in your list yet (saved once it has a spell: C.AddKeybind)
+--   "exists", kb: already in your list
+--   "full": every hover key is in use
+function C.Capture(chord)
+	local kind, v = C.FromChord(chord)
+	if kind == "click" then
+		local kb = { id = "c:" .. v, label = C.ComboLabel(v), combo = v }
+		return C.Store()[v] ~= nil and "exists" or "new", kb
+	elseif kind == "key" then
+		for i = 1, C.MAX_KEYS do
+			if C.Key(i) == v then return "exists", { id = "k:" .. v, label = C.KeyLabel(v), slot = i, key = v } end
+		end
+		if not freeSlot() then return "full" end
+		return "new", { id = "k:" .. v, label = C.KeyLabel(v), key = v }
+	end
+end
+
+-- Sets a keybind's spell; a new one is saved with it. nil value: a new one
+-- stays unsaved; one in your list is removed. -> true when saved.
+function C.SetKeybind(kb, value)
+	if kb.combo then
+		C.Set(kb.combo, value)
+		return value ~= nil
+	end
+	if not kb.slot then
+		if value == nil then return false end
+		kb.slot = freeSlot()
+		if not kb.slot then return false end
+		local s = slotOf(kb.slot)
+		s.key, s.spell = kb.key, value
+		keysChanged()
+		return true
+	end
+	if value == nil then return C.RemoveKeybind(kb) and false end
+	C.SetKeySpell(kb.slot, value)
+	return true
+end
+
+-- Takes a keybind out of your list.
+function C.RemoveKeybind(kb)
+	if kb.combo then
+		C.Set(kb.combo, nil)
+	elseif kb.slot then
+		C.KeyStore()[kb.slot] = nil
+		keysChanged()
+	end
+	return true
+end
+
+---------------------------------------------------------------------------
+-- The tooltip over a healing frame (Heal.lua): what each keybind does with
+-- the modifiers you hold now, so you can check which button is which. Hold
+-- nothing for the plain ones, Shift for Shift's, and so on.
+---------------------------------------------------------------------------
+
+-- The modifiers held now, as a combo's prefix ("alt-ctrl-shift-" order).
+function C.HeldPrefix()
+	return ((IsAltKeyDown and IsAltKeyDown()) and "alt-" or "")
+		.. ((IsControlKeyDown and IsControlKeyDown()) and "ctrl-" or "")
+		.. ((IsShiftKeyDown and IsShiftKeyDown()) and "shift-" or "")
+end
+
+-- -> title, { { "Left click", "Flash Heal" }, ... }, others (true when
+-- other modifiers have keybinds too). Clicks first, then keys and the wheel.
+function C.TipLines(prefix)
+	prefix = prefix or C.HeldPrefix()
+	local lines, others, store = {}, false, C.Store()
+	for _, c in ipairs(C.COMBOS) do
+		local v = store[c[1]]
+		if v ~= nil then
+			local p, n = c[1]:match("^(.-)(%d)$")
+			if p == prefix then lines[#lines + 1] = { C.BUTTONS[tonumber(n)], C.Label(v) } else others = true end
+		end
+	end
+	for i = 1, C.MAX_KEYS do
+		local key, v = C.Key(i)
+		if key and v ~= nil then
+			local mods, base = splitChord(key)
+			local p = (mods.alt and "alt-" or "") .. (mods.ctrl and "ctrl-" or "") .. (mods.shift and "shift-" or "")
+			if p == prefix and not mods.meta then lines[#lines + 1] = { C.KeyLabel(base), C.Label(v) } else others = true end
+		end
+	end
+	local title = prefix == "" and "Your keybinds" or ("With " .. (modLabel(prefix):gsub(" %+ $", "")))
+	return title, lines, others
+end
+
+-- Adds them under the unit's tooltip.
+function C.AddTip(tip)
+	local prefix = C.HeldPrefix()
+	local title, lines, others = C.TipLines(prefix)
+	if #lines == 0 and not others then return end
+	tip:AddLine(" ")
+	tip:AddLine(title, 1, 0.82, 0)
+	if #lines == 0 then tip:AddLine("Nothing set", 0.6, 0.6, 0.6) end
+	for _, l in ipairs(lines) do tip:AddDoubleLine(l[1], l[2], 0.75, 0.75, 0.75, 1, 1, 1) end
+	if prefix == "" and others then tip:AddLine("Hold Shift, Ctrl or Alt for the rest.", 0.6, 0.6, 0.6, true) end
 end
 
 -- One frame's hover-key attributes.

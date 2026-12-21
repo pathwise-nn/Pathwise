@@ -35,6 +35,10 @@ function Widget:CreateTexture(_, layer, _, sub) return stamp(baseTexture(self), 
 function Widget:CreateFontString(name, layer, template) return stamp(baseFont(self, name, layer, template), layer or "OVERLAY", 0) end
 -- An edit box's text (a copy box): drawn by a font string of its own, as
 -- the game draws it, wrapped at any character (a code has no spaces).
+-- How the box lays its text out: multi-line (a copy box) from the top left,
+-- wrapped; one line (most boxes) in the middle, inside its insets.
+function Widget:SetMultiLine(on) rawset(self, "multiLine", on and true or false) end
+function Widget:SetTextInsets(l, r, t, b) rawset(self, "insets", { l or 0, r or 0, t or 0, b or 0 }) end
 local baseSetFont, baseSetText = Widget.SetFont, Widget.SetText
 function Widget:SetFont(path, size, flags)
 	if self.kind == "EditBox" then rawset(self, "boxFont", { path, size, flags }) end
@@ -46,13 +50,29 @@ function Widget:SetText(t)
 	local m = rawget(self, "mirror")
 	if not m then
 		m = self:CreateFontString(nil, "OVERLAY")
+		-- The box's font: set directly, else from a font object, else the default.
 		local f = rawget(self, "boxFont")
-		if f then m:SetFont(f[1], f[2], f[3]) end
-		m:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
+		if not f and rawget(self, "font") then f = { rawget(self, "font"), rawget(self, "fontSize"), rawget(self, "fontFlags") } end
+		if f then m:SetFont(f[1], f[2], f[3]) else m:SetFontObject(nil) end
 		m:SetJustifyH("LEFT")
-		m:SetJustifyV("TOP")
-		m:SetWordWrap(true)
+		if rawget(self, "multiLine") then
+			m:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
+			m:SetJustifyV("TOP")
+			m:SetWordWrap(true)
+		else
+			local i = rawget(self, "insets") or { 0, 0, 0, 0 }
+			m:SetPoint("LEFT", self, "LEFT", i[1], 0)
+			m:SetPoint("RIGHT", self, "RIGHT", -i[2], 0)
+			m:SetJustifyV("MIDDLE")
+			m:SetWordWrap(false)
+		end
 		rawset(self, "mirror", m)
+	end
+	if not rawget(self, "multiLine") then
+		local c = rawget(self, "textColor")
+		if c then m:SetTextColor(c[1], c[2], c[3], c[4] or 1) end
+		m:SetText(tostring(t or ""))
+		return
 	end
 	local c = rawget(self, "textColor")
 	if c then m:SetTextColor(c[1], c[2], c[3], c[4] or 1) end
@@ -83,6 +103,10 @@ function Widget:SetScrollChild(child)
 	rawset(self, "scrollChild", child)
 	rawset(child, "scrollParent", self)
 end
+
+-- The scroll position (the kit's test frames don't keep one).
+function Widget:SetVerticalScroll(v) rawset(self, "vscroll", tonumber(v) or 0) end
+function Widget:GetVerticalScroll() return rawget(self, "vscroll") or 0 end
 
 -- The points a region is placed by: its own, or a scroll child's.
 local function pointsOf(region)
@@ -146,6 +170,39 @@ function Widget:SetColorTexture(r, g, b, a)
 	-- here. Taken as the text's colour, as the game would take SetTextColor.
 	if self.kind == "FontString" then self.textColor = { r, g, b, a } return end
 	baseColor(self, r, g, b, a) rawset(self, "fill", "color") rawset(self, "gradient", nil)
+end
+-- Status bars: the fill is a texture of the bar's own, from the left edge,
+-- as wide as the value is of the range (worked out when the picture is taken).
+local function barFill(bar)
+	local t = rawget(bar, "barFill")
+	if not t then
+		t = bar:CreateTexture(nil, "ARTWORK")
+		t:SetPoint("TOPLEFT", bar, "TOPLEFT")
+		t:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT")
+		local c = rawget(bar, "barColor") or { 1, 1, 1 }
+		t:SetColorTexture(c[1], c[2], c[3], 1)
+		rawset(bar, "barFill", t)
+	end
+	return t
+end
+function Widget:SetStatusBarTexture() barFill(self) end
+function Widget:GetStatusBarTexture() return barFill(self) end
+local baseBarColor = rawget(Widget, "SetStatusBarColor")
+function Widget:SetStatusBarColor(r, g, b, a)
+	if baseBarColor then baseBarColor(self, r, g, b, a) end
+	barFill(self):SetColorTexture(r, g, b, a or 1)
+end
+local function sizeBars()
+	for _, bar in ipairs(stub.frames) do
+		local t = rawget(bar, "barFill")
+		if t then
+			local lo, hi = tonumber(rawget(bar, "min")) or 0, tonumber(rawget(bar, "max")) or 1
+			local v = tonumber(rawget(bar, "value")) or 0
+			local frac = hi > lo and math.max(0, math.min(1, (v - lo) / (hi - lo))) or 0
+			local w = bar:GetWidth() or 0
+			if frac <= 0 or w <= 0 then t:Hide() else t:Show() t:SetWidth(w * frac) end
+		end
+	end
 end
 function Widget:IsVisible()
 	local f = self
@@ -345,6 +402,7 @@ local function skipped(region)
 end
 
 function render.Dump()
+	sizeBars()
 	local out = {}
 	for _, r in ipairs(stub.frames) do
 		local kind = r.kind

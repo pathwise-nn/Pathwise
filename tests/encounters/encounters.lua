@@ -472,3 +472,22 @@ test("look: the range window is rounded, the timer bars square", function()
 	ns.Theme.UseScheme("sand")
 	near(r.pwGround.color[1], 0xFB / 255, 1e-6, "a light theme repaints it")
 end)
+
+-- Forever's raids of 9 December 2026 keep their bosses on the server: the
+-- client's DungeonEncounter table has no rows for them, so neither has
+-- Data/Raids.lua. A boss there is a raid fight all the same.
+test("fight: a boss the data does not list, in a raid-sized group, is a raid fight", function()
+	local stub, ns = fresh()
+	ns.Set("enc.dungeons", false) -- even with the header for other bosses off
+	stub.fire("ENCOUNTER_START", 990301, "A Barrow Deeps Boss", 9, 10)
+	local f = ns.Enc.Fight()
+	ok(f and f.name == "A Barrow Deeps Boss", "a header with the game's name for it")
+	ok(f.raid, "a raid fight")
+	wait(stub, 75)
+	stub.fire("ENCOUNTER_END", 990301, "A Barrow Deeps Boss", 9, 10, 1)
+	ok(h.lastPrint(stub):find("A Barrow Deeps Boss: defeated in 1:15", 1, true), h.lastPrint(stub))
+	eq(ns.Enc.History()[1].id, 990301, "kept in the pull history")
+	-- A dungeon-sized group with an unlisted boss: nothing, with the header off.
+	stub.fire("ENCOUNTER_START", 990302, "Some Dungeon Boss", 1, 5)
+	eq(ns.Enc.Fight(), nil, "no fight for a five-player boss the data does not list")
+end)

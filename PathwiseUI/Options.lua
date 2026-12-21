@@ -38,10 +38,18 @@ C.CATEGORIES = {} -- filled by the addon's Pages.lua
 --       { "color", label, name }            one of the theme's colors
 --       { "accent" }                        your accent, on the wheel
 --       { "schemes" }                       the themes (color schemes), to pick one
---       { "bind", label, combo }            a click-casting box for one mouse combo
---       { "hotkey", label, slot }           a hover key: a box that takes the key you
---                                           press, and a spell box beside it (HealClicks)
---       { "dropdown", label, path, { { label, value }, ... }, note }
+--       { "keybind", label, { get, set, remove }, note, focus }
+--                                           one keybind: its spell box (HealClicks: typed
+--                                           or dragged) and a button to remove it
+--       { "capture", label, onCapture(chord), note, onCancel }
+--                                           a box that takes the next mouse button, wheel
+--                                           roll or key (with Alt, Ctrl, Shift), as the
+--                                           game writes it: "SHIFT-BUTTON4", "CTRL-Q"
+--       { "field", label, onApply(text) -> true to empty it, note, buttonLabel, focus }
+--                                           a row with a text box and its button on the right
+--       { "action", label, buttonLabel, onClick, note, kind }
+--                                           a row with one button on the right
+--       { "dropdown", label, path, { { label, value }, ... }, note, width }
 --                                           (path may be { get = fn, set = fn } for
 --                                           a value kept elsewhere, per character)
 --       { "item", link, card }              an item's card, as in Pathwise's recipe book
@@ -193,6 +201,35 @@ function makers.choice()
 		local g = T.Segmented(f)
 		g:SetPoint("TOPRIGHT", 0, -6)
 		return g
+	end)
+end
+-- The right-hand controls of a row line up: a box and its button take the
+-- same width as a click-casting box (FIELD_W), right edges together.
+local FIELD_W = 190
+function makers.field()
+	return makeRow(function(f)
+		local e = CreateFrame("EditBox", nil, f)
+		e:SetAutoFocus(false)
+		e:SetHeight(26)
+		T.Panel(e, "bg2", nil, nil, T.RADIUS.card)
+		T.Font(e, "body")
+		e:SetTextInsets(8, 8, 0, 0)
+		e:SetScript("OnEditFocusGained", function(self) T.SetBorder(self, "accent") end)
+		e:SetScript("OnEditFocusLost", function(self) T.SetBorder(self, "border") end)
+		e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+		local b = T.Button(f, "Apply", "accent")
+		b:SetPoint("TOPRIGHT", 0, -6)
+		e:SetPoint("TOPRIGHT", b, "TOPLEFT", -6, 0)
+		e:SetScript("OnEnterPressed", function() b:Click() end)
+		f.box = e
+		return b
+	end)
+end
+function makers.action()
+	return makeRow(function(f)
+		local b = T.Button(f, "", "default")
+		b:SetPoint("TOPRIGHT", 0, -6)
+		return b
 	end)
 end
 function makers.dropdown()
@@ -351,17 +388,10 @@ function makers.copy()
 	f.box = e
 	return f
 end
--- The spell a bind row (a mouse combo) or a hotkey row (a key slot) holds.
-local function bindGet(f)
-	local Cl = ns.HealClicks
-	if f.pwSlot then return select(2, Cl.Key(f.pwSlot)) end
-	return Cl.Get(f.pwCombo)
-end
-local function bindSet(f, v)
-	local Cl = ns.HealClicks
-	if f.pwSlot then Cl.SetKeySpell(f.pwSlot, v) elseif f.pwCombo then Cl.Set(f.pwCombo, v) end
-end
-function makers.bind()
+-- The spell a keybind row holds, through the row's own get and set.
+local function bindGet(f) return f.pwGet and f.pwGet() end
+local function bindSet(f, v) if f.pwSet then f.pwSet(v) end end
+local function makeBind()
 	local f = makeRow()
 	local e = CreateFrame("EditBox", nil, f)
 	e:SetAutoFocus(false)
@@ -398,56 +428,77 @@ function makers.bind()
 	f.box = e
 	return f
 end
--- A hover key: the spell box, and left of it a box that takes the next key
--- you press (with Shift, Ctrl or Alt). Escape stops listening; right click
--- clears the key.
-function makers.hotkey()
-	local f = makers.bind()
-	local k = CreateFrame("Button", nil, f)
-	k:SetSize(120, 24)
-	k:SetPoint("RIGHT", f.box, "LEFT", -8, 0)
-	T.Panel(k, "bg2", nil, nil, T.RADIUS.card)
-	k.text = T.Text(k, "body", "text")
-	k.text:SetPoint("CENTER")
-	k:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	local function stop(self)
-		self.pwListening = false
-		self:EnableKeyboard(false)
-		T.SetBorder(self, "border")
-		C.Render()
-	end
-	k:SetScript("OnClick", function(self, button)
-		if button == "RightButton" then
-			if self.pwListening then stop(self) end
-			ns.HealClicks.SetKey(f.pwSlot, nil)
-			return
-		end
-		self.pwListening = true
-		self.text:SetText("Press a key")
-		T.Paint(self.text, "accent")
-		T.SetBorder(self, "accent")
-		self:EnableKeyboard(true)
-		if self.SetPropagateKeyboardInput then pcall(self.SetPropagateKeyboardInput, self, false) end
-	end)
-	k:SetScript("OnKeyDown", function(self, key)
-		if not self.pwListening then return end
-		if key == "ESCAPE" then stop(self) return end
-		local chord = ns.HealClicks.Chord(key)
-		if not chord then return end -- Shift on its own: wait for the key
-		ns.HealClicks.SetKey(f.pwSlot, chord)
-		stop(self)
-	end)
-	k:SetScript("OnHide", function(self) if self.pwListening then self.pwListening = false self:EnableKeyboard(false) end end)
-	k:SetScript("OnEnter", function(self)
-		if not GameTooltip then return end
-		GameTooltip:SetOwner(self, "ANCHOR_TOP")
-		GameTooltip:SetText("Hover key", 1, 1, 1)
-		GameTooltip:AddLine("Click, then press a key (with Shift, Ctrl or Alt if you like). Right click clears it.", 0.8, 0.8, 0.8, true)
-		GameTooltip:Show()
-	end)
-	k:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-	f.key = k
+-- A keybind: its spell box, and left of it a button to remove it.
+function makers.keybind()
+	local f = makeBind()
+	f.remove = T.IconButton(f, "close", "Remove this keybind", function() if f.pwRemove then f.pwRemove() end C.Render() end)
+	f.remove:SetPoint("RIGHT", f.box, "LEFT", -6, 0)
 	return f
+end
+
+-- What you press, the way the game writes a binding: modifiers first
+-- ("ALT-CTRL-SHIFT-"), then the key, a mouse button (BUTTON1-BUTTON31) or
+-- the wheel (MOUSEWHEELUP, MOUSEWHEELDOWN).
+local MOUSE_KEY = { LeftButton = "BUTTON1", RightButton = "BUTTON2", MiddleButton = "BUTTON3" }
+local MOD_ONLY = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true, LMETA = true, RMETA = true }
+local function chordOf(key)
+	if CreateKeyChordStringUsingMetaKeyState then
+		local ok, chord = pcall(CreateKeyChordStringUsingMetaKeyState, key)
+		if ok and type(chord) == "string" then return chord end
+	end
+	local p = ""
+	if IsAltKeyDown and IsAltKeyDown() then p = p .. "ALT-" end
+	if IsControlKeyDown and IsControlKeyDown() then p = p .. "CTRL-" end
+	if IsShiftKeyDown and IsShiftKeyDown() then p = p .. "SHIFT-" end
+	return p .. key
+end
+-- The box listens from the moment it shows: a click on it with any mouse
+-- button, a roll of the wheel over it, or a key anywhere. A modifier alone
+-- waits for the rest; Escape cancels.
+function makers.capture()
+	return makeRow(function(f)
+		local k = CreateFrame("Button", nil, f)
+		k:SetSize(190, 26)
+		k:SetPoint("TOPRIGHT", 0, -6)
+		T.Panel(k, "bg2", nil, nil, T.RADIUS.card)
+		T.SetBorder(k, "accent")
+		k.text = T.Text(k, "body", "accent")
+		k.text:SetPoint("CENTER")
+		k.text:SetText("Press a button or key")
+		k:RegisterForClicks("AnyUp")
+		local function stop(self)
+			self:EnableKeyboard(false)
+			if self.EnableMouseWheel then self:EnableMouseWheel(false) end
+		end
+		local function got(self, chord)
+			stop(self)
+			if self.pwOn then self.pwOn(chord) end
+			C.Render()
+		end
+		k:SetScript("OnClick", function(self, button)
+			got(self, chordOf(MOUSE_KEY[button] or tostring(button):upper()))
+		end)
+		k:SetScript("OnMouseWheel", function(self, delta)
+			got(self, chordOf(delta > 0 and "MOUSEWHEELUP" or "MOUSEWHEELDOWN"))
+		end)
+		k:SetScript("OnKeyDown", function(self, key)
+			if key == "ESCAPE" then
+				stop(self)
+				if self.pwCancel then self.pwCancel() end
+				C.Render()
+				return
+			end
+			if MOD_ONLY[key] then return end
+			got(self, chordOf(key))
+		end)
+		k:SetScript("OnHide", stop)
+		function k:Listen()
+			self:EnableKeyboard(true)
+			if self.SetPropagateKeyboardInput then pcall(self.SetPropagateKeyboardInput, self, false) end
+			if self.EnableMouseWheel then self:EnableMouseWheel(true) end
+		end
+		return k
+	end)
 end
 function makers.schemes()
 	local f = CreateFrame("Frame", nil, body)
@@ -573,6 +624,32 @@ function C.Render()
 			end
 			f:SetHeight(h)
 			place(f, h)
+		elseif kind == "field" then
+			local f = take("field", makers.field)
+			f.label:SetText(r[2])
+			local b = f.control
+			b.pwText:SetText(r[5] or "Apply")
+			b:Fit()
+			f.box:SetWidth(FIELD_W - (b:GetWidth() or 64) - 6)
+			-- focus: the box takes the keyboard as it appears (type the name straight away).
+			if r[6] and f.box.SetFocus and not (f.box.HasFocus and f.box:HasFocus()) then f.box:SetFocus() end
+			b:SetScript("OnClick", function()
+				if r[3](f.box:GetText()) then f.box:SetText("") f.box:ClearFocus() C.Render() end
+			end)
+			local h = 38 + noteHeight(f, r[4], FIELD_W + 12)
+			f:SetHeight(h)
+			place(f, h)
+		elseif kind == "action" then
+			local f = take("action", makers.action)
+			f.label:SetText(r[2])
+			local b = f.control
+			b.pwText:SetText(r[3])
+			b:SetKind(r[6] or "default")
+			b:Fit()
+			b:SetScript("OnClick", function() r[4]() C.Render() end)
+			local h = 38 + noteHeight(f, r[5], (b:GetWidth() or 64) + 12)
+			f:SetHeight(h)
+			place(f, h)
 		elseif kind == "dropdown" then
 			local f = take("dropdown", makers.dropdown)
 			local path = r[3]
@@ -585,9 +662,10 @@ function C.Render()
 			-- A value no longer offered (an older setting) shows as the second choice: Default.
 			f.control:SetOptions(r[4], known and now or (r[4][2] or r[4][1])[2])
 			f.control.pwOnPick = function(v) set(v) end
+			f.control:SetWidth(r[6] or 150)
 			f.note:ClearAllPoints()
 			f.note:SetPoint("TOPLEFT", 0, -28)
-			local h = 38 + noteHeight(f, r[5], 162)
+			local h = 38 + noteHeight(f, r[5], (r[6] or 150) + 12)
 			f:SetHeight(h)
 			place(f, h)
 		elseif kind == "slider" then
@@ -679,28 +757,27 @@ function C.Render()
 			local h = hintH + 8 + 26
 			f:SetHeight(h)
 			place(f, h, 10)
-		elseif kind == "bind" then
-			local f = take("bind", makers.bind)
+		elseif kind == "keybind" then
+			local f = take("keybind", makers.keybind)
+			local o = r[3]
 			f.label:SetText(r[2])
-			f.pwCombo = r[3]
-			local v = ns.HealClicks.Get(r[3])
+			f.pwGet, f.pwSet, f.pwRemove = o.get, o.set, o.remove
+			local v = o.get()
 			if not (f.box.HasFocus and f.box:HasFocus()) then f.box:SetText(ns.HealClicks.Label(v)) end
 			T.Paint(f.box, (v == nil) and "muted" or "text")
-			f:SetHeight(38)
-			place(f, 38)
-		elseif kind == "hotkey" then
-			local f = take("hotkey", makers.hotkey)
+			if r[5] and f.box.SetFocus then f.box:SetFocus() end
+			local h = 38 + noteHeight(f, r[4], 190 + 6 + 24 + 12)
+			f:SetHeight(h)
+			place(f, h)
+		elseif kind == "capture" then
+			local f = take("capture", makers.capture)
 			f.label:SetText(r[2])
-			f.pwSlot = r[3]
-			local key, v = ns.HealClicks.Key(r[3])
-			if not (f.box.HasFocus and f.box:HasFocus()) then f.box:SetText(ns.HealClicks.Label(v)) end
-			T.Paint(f.box, (v == nil) and "muted" or "text")
-			if not f.key.pwListening then
-				f.key.text:SetText(key and ns.HealClicks.KeyLabel(key) or "Set a key")
-				T.Paint(f.key.text, key and "text" or "muted")
-			end
-			f:SetHeight(38)
-			place(f, 38)
+			local k = f.control
+			k.pwOn, k.pwCancel = r[3], r[5]
+			k:Listen()
+			local h = 38 + noteHeight(f, r[4], 190 + 12)
+			f:SetHeight(h)
+			place(f, h)
 		elseif kind == "copy" then
 			local f = take("copy", makers.copy)
 			f.label:SetText(r[2])

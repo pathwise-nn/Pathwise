@@ -149,6 +149,32 @@ for _, e in ipairs(csv("DungeonEncounter")) do
 	end
 end
 
+-- Forever's raids of 9 December 2026. Build 1.60.1.71346 had their maps but
+-- no boss rows; 1.60.1.71427 has the bosses (names and order only: the
+-- drops stay on Forever's servers). Either way the client says 0 players, so
+-- the sizes come from Blizzard's raid announcement ("World of Warcraft:
+-- Forever Raids Now Live!"). A raid with no boss rows is still listed, so the
+-- loot browser shows it; its bosses and drops fill in from what players see
+-- (Pathwise_Loot/Loot/Learn.lua). Emerald Dream (169), an unused map with no
+-- bosses, stays out.
+local NEW_RAIDS = { [2981] = 20, [3052] = 10 } -- Hyjal Summit, The Barrow Deeps
+for mapId, size in pairs(NEW_RAIDS) do
+	local m = maps[mapId]
+	if instances[mapId] then
+		if (instances[mapId].size or 0) == 0 then instances[mapId].size = size end
+	elseif m and tonumber(m.InstanceType) == 2 then
+		local name = m.MapName_lang
+		local area = tonumber(m.AreaTableID)
+		local dungeon = (area and Q.dungeonOfArea[area]) or dungeonByName[norm(name)]
+		local inst = { map = mapId, name = name, raid = true, size = size, dungeon = dungeon, list = {} }
+		if dungeon and Q.dungeons[dungeon] then
+			local lv = Q.dungeons[dungeon].levels
+			inst.levels = lv and { lv[1], lv[2] } or nil
+		end
+		instances[mapId] = inst
+	end
+end
+
 ---------------------------------------------------------------------------
 -- Bosses: the QuestieDB NPC with the boss's name, inside the instance
 ---------------------------------------------------------------------------

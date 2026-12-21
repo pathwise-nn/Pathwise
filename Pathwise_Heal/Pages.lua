@@ -49,16 +49,47 @@ C.CATEGORIES = {
 			{ "button", "Put them back where they were", function() H.ResetPosition() end },
 			{ "toggle", "Hide the game's party and raid frames", "heal.hideGame", "Off brings them back after a reload." },
 			_G.PathwiseUI and { "toggle", "Hide Pathwise UI's party frames", "heal.hideParty", "Off: Pathwise UI's party frames show alongside these. On: only these." } or false, -- false, not nil: ipairs stops at nil
-
-			{ "heading", "Click-casting" },
 		}) do if r then rows[#rows + 1] = r end end
 		local C = ns.HealClicks
+		-- Profiles: PvE, PvP, Raid... each its own keybinds and spec. The
+		-- right-hand controls line up with the keybind boxes below (190 wide).
+		local WIDE = 190
+		rows[#rows + 1] = { "heading", "Profiles" }
+		local profiles = {}
+		for _, name in ipairs(C.Profiles()) do profiles[#profiles + 1] = { name, name } end
+		rows[#rows + 1] = { "dropdown", "Profile", { get = C.Profile, set = function(v) C.UseProfile(v) end }, profiles,
+			"Each profile keeps its own keybinds and spec. Switch here, or with /pwheal profile and its name (a macro works too).", WIDE }
+		-- Create a profile: a button, then a box to name it and Save. The new
+		-- one joins the list and is switched to, empty, for you to fill.
+		if C.creating then
+			rows[#rows + 1] = { "field", "Name your profile", function(text)
+				if C.NewProfile(text) then C.creating = nil return true end
+				return false
+			end, "Any name you like. Save adds it to the list and switches to it: it starts empty, for you to make its keybinds below.", "Save", true }
+			rows[#rows + 1] = { "action", "Don't make one", "Cancel", function() C.creating = nil end }
+		else
+			rows[#rows + 1] = { "action", "New profile", "Create a profile", function() C.creating = true C.deleting = nil end,
+				"Starts empty: you name it, then make its keybinds.", "accent" }
+		end
+		if #profiles > 1 then
+			local name = C.Profile()
+			if C.deleting == name then
+				rows[#rows + 1] = { "action", ("Delete %s?"):format(name), "Delete for good", function() C.deleting = nil C.DeleteProfile(name) end,
+					"Its keybinds go with it. Click again to delete.", "accent" }
+			else
+				rows[#rows + 1] = { "action", "Delete this profile", ("Delete %s"):format(name), function() C.deleting = name end,
+					"Your other profiles stay. The last one can't be deleted." }
+			end
+		end
+		-- Keybinds, the way the game's own Key Bindings work: the ones you have,
+		-- then Create a keybind, press what you want, and give it a spell.
+		rows[#rows + 1] = { "heading", "Keybinds" }
 		local spec, how = C.Spec()
 		local options = { { "Follow my talents", "auto" } }
 		for _, s in ipairs(C.Specs()) do options[#options + 1] = { s.label, s.key } end
 		rows[#rows + 1] = { "dropdown", "Spec", { get = function() return how == "chosen" and spec.key or "auto" end, set = C.SetSpec }, options,
-			("Your clicks follow the %s preset%s. Its spells fill in as you learn them; a click you set yourself is never changed."):format(spec.label,
-				how == "auto" and " (from your talents)" or "") }
+			("Your clicks follow the %s preset%s. Its spells fill in as you learn them; one you set yourself is never changed. Keys are kept for each spec."):format(spec.label,
+				how == "auto" and " (from your talents)" or ""), WIDE }
 		local talents = {}
 		for _, list in pairs(spec.binds) do
 			for _, name in ipairs(list) do
@@ -69,18 +100,51 @@ C.CATEGORIES = {
 		if #talents > 0 then
 			rows[#rows + 1] = { "text", table.concat(talents, ". ") .. ". Forever's new spells are named from its previews and not yet checked in game: a name the game doesn't know is skipped.", "muted" }
 		end
-		rows[#rows + 1] = { "text", "What each click on a frame does. Type a spell's name (your highest rank is cast; add a rank for a lower one, as in Lesser Heal(Rank 1)), target, menu, trinket 1 or trinket 2 (your top or bottom trinket, used on them), then Enter; or drag any rank of a spell from your spellbook, or a trinket you wear from your character pane, onto a box. Empty does nothing.", "muted" }
-		for _, c in ipairs(C.COMBOS) do rows[#rows + 1] = { "bind", c[2], c[1] } end
-		rows[#rows + 1] = { "button", ("Use the %s preset (replaces your own clicks)"):format(spec.label), function() C.Defaults(true) end }
-		-- Hover keys: the ones you set, then one empty slot to add another.
-		rows[#rows + 1] = { "heading", "Hover keys" }
-		rows[#rows + 1] = { "text", ("Keys that cast on whoever your mouse is over, in a fight too. Click a key box and press a key (Shift, Ctrl or Alt with it if you like), then type or drag the spell (or trinket 1 or trinket 2). Over a healing frame these keys take the place of what they do elsewhere, such as an action bar. Kept for %s: each spec has its own."):format(spec.label), "muted" }
-		local last = 0
-		for i = 1, C.MAX_KEYS do
-			local key, v = C.Key(i)
-			if key or v then last = i end
+		rows[#rows + 1] = { "text", "What each mouse button or key does over a healing frame: it's cast on that person, in a fight too. In a box, type a spell's name (your highest rank is cast; add a rank for a lower one, as in Lesser Heal(Rank 1)), target, menu, trinket 1 or trinket 2, then Enter; or drag a spell from your spellbook or a trinket from your character pane onto it. Over a healing frame, a key or the mouse wheel takes the place of what it does elsewhere.", "muted" }
+		local function row(kb, note, focus)
+			return { "keybind", kb.label, {
+				get = function() return C.KeybindGet(kb) end,
+				set = function(v)
+					-- A new one with a spell joins the list: no longer new
+					-- when the page draws again, as saving it does.
+					if v ~= nil and C.newBind == kb then C.newBind = nil end
+					C.SetKeybind(kb, v)
+				end,
+				remove = function()
+					if C.newBind == kb then C.newBind = nil else C.RemoveKeybind(kb) end
+				end,
+			}, note, focus }
 		end
-		for i = 1, math.min(C.MAX_KEYS, last + 1) do rows[#rows + 1] = { "hotkey", ("Key %d"):format(i), i } end
+		for _, kb in ipairs(C.Keybinds()) do
+			rows[#rows + 1] = row(kb, nil, C.focusBind == kb.id)
+		end
+		C.focusBind = nil
+		if C.newBind then
+			rows[#rows + 1] = row(C.newBind, "New: type its spell and press Enter, or drag one here.", true)
+		end
+		if C.capturing then
+			rows[#rows + 1] = { "capture", "Press a mouse button or key", function(chord)
+				local state, kb = C.Capture(chord)
+				C.capturing = nil
+				if state == "new" then
+					C.newBind = kb
+				elseif state == "exists" then
+					C.focusBind = kb.id
+					C.bindNote = ("%s is already in your list: change its spell there."):format(kb.label)
+				elseif state == "full" then
+					C.bindNote = ("You have %d keys, the most there can be for one spec: remove one first."):format(C.MAX_KEYS)
+				end
+			end, "Click the box with the mouse button you want, roll the mouse wheel, or press a key, with Shift, Ctrl or Alt if you like.",
+				function() C.capturing = nil end }
+			rows[#rows + 1] = { "action", "Don't make one", "Cancel", function() C.capturing = nil end }
+		else
+			rows[#rows + 1] = { "action", "New keybind", "Create a keybind", function()
+				C.capturing, C.newBind, C.bindNote = true, nil, nil
+			end, C.bindNote or "Press the mouse button or key you want, then give it a spell.", "accent" }
+		end
+		rows[#rows + 1] = { "toggle", "Show them in the tooltip", "heal.bindTips",
+			"Hover a healing frame to see what each button and key does. Hold Shift, Ctrl or Alt to see theirs." }
+		rows[#rows + 1] = { "button", ("Use the %s preset (replaces your own clicks)"):format(spec.label), function() C.Defaults(true) end }
 		return rows
 	end },
 

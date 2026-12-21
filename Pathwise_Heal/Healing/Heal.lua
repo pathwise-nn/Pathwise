@@ -39,6 +39,7 @@ ns.Defaults("heal", {
 	debuffs = true, -- the debuff row, the ones you can remove first
 	debuffSize = 14,
 	cleanseClick = true, -- a left click on a debuff you can remove casts the spell that does
+	bindTips = true, -- the tooltip over a frame lists your keybinds for the modifiers you hold
 	dispel = true, -- the frame's edge takes the color of a debuff you can remove
 	range = true, rangeAlpha = 0.4,
 	aggro = true,
@@ -177,6 +178,19 @@ local BAR = "Interface\\Buttons\\WHITE8X8"
 
 -- Dress a secure unit button the header made (Heal.xml's OnLoad), or one a
 -- test made. Its size and clicks are set out of combat (H.Size, Clicks).
+-- The tooltip over a frame: who it is (the game's unit tooltip), then what
+-- your keybinds do with the modifiers you hold now (Clicks.lua), drawn again
+-- as you press or let go of Shift, Ctrl or Alt.
+local hovered
+function H.Tooltip(b)
+	hovered = b
+	if not (GameTooltip and b and b.pwUnit) then return end
+	if GameTooltip_SetDefaultAnchor then GameTooltip_SetDefaultAnchor(GameTooltip, b) else GameTooltip:SetOwner(b, "ANCHOR_RIGHT") end
+	pcall(GameTooltip.SetUnit, GameTooltip, b.pwUnit)
+	if ns.HealClicks and ns.Get("heal.bindTips") then ns.HealClicks.AddTip(GameTooltip) end
+	GameTooltip:Show()
+end
+
 function H.NewButton(b)
 	if b.pwHeal then return b end
 	b.pwHeal = true
@@ -239,14 +253,11 @@ function H.NewButton(b)
 	H.MakeAuras(b) -- the buff and debuff rows (Auras.lua)
 	b:HookScript("OnEnter", function(self)
 		A.Hover(self, true, function(p) self.hover:SetColorTexture(1, 1, 1, 0.08 * p) end)
-		if GameTooltip and self.pwUnit then
-			if GameTooltip_SetDefaultAnchor then GameTooltip_SetDefaultAnchor(GameTooltip, self) else GameTooltip:SetOwner(self, "ANCHOR_RIGHT") end
-			pcall(GameTooltip.SetUnit, GameTooltip, self.pwUnit)
-			GameTooltip:Show()
-		end
+		H.Tooltip(self)
 	end)
 	b:HookScript("OnLeave", function(self)
 		A.Hover(self, false, function(p) self.hover:SetColorTexture(1, 1, 1, 0.08 * p) end)
+		if hovered == self then hovered = nil end
 		if GameTooltip then GameTooltip:Hide() end
 	end)
 	-- Hidden under the mouse, a frame skips _onleave: drop its hover keys
@@ -603,6 +614,9 @@ for _, ev in ipairs(UNIT_EVENTS) do
 		if unit then H.UpdateUnit(unit) end
 	end)
 end
+ns.RegisterEvent("MODIFIER_STATE_CHANGED", function()
+	if hovered and hovered:IsShown() and ns.Get("heal.bindTips") then H.Tooltip(hovered) end
+end)
 ns.RegisterEvent("PLAYER_TARGET_CHANGED", function() if ns.Get("heal.enabled") then H.UpdateAll() end end)
 ns.RegisterEvent("GROUP_ROSTER_UPDATE", function() if ns.Get("heal.enabled") then H.UpdateAll() end end)
 ns.RegisterEvent("ROLE_CHANGED_INFORM", function() if ns.Get("heal.enabled") then H.UpdateAll() end end)

@@ -2307,3 +2307,24 @@ test("from your quest log: objectives under way are listed by their place; skipp
 	ns.Engine.SkipQuest(364)
 	eq(#ns.Guide.View().nearby, 0, "skipped: not listed")
 end)
+
+-- Onyxia's Lair (open on Forever since 9 December 2026): QuestieDB has only
+-- Onyxia and her whelps in it, all above level 62; it is a level-60 raid.
+test("dungeons: Onyxia's Lair is a level-60 raid, with its Dustwallow Marsh entrance and its quest", function()
+	local _, ns = fresh()
+	local Dg = ns.Dungeons
+	local ony = Dg.Get(2159)
+	ok(ony, "listed")
+	eq(ony.name, "Onyxia's Lair")
+	ok(ony.raid, "a raid")
+	eq(ony.low, 60) eq(ony.high, 60)
+	eq(ony.levelsFrom, "bosses")
+	eq(ony.entrances[1][1], 1445, "its entrance is in Dustwallow Marsh")
+	ok(#ony.quests > 0, "with its quests")
+	local found = false
+	for _, d in ipairs(Dg.ForLevel(60)) do if d.id == 2159 then found = true end end
+	ok(found, "among the instances for level 60")
+	found = false
+	for _, d in ipairs(Dg.ForLevel(40)) do if d.id == 2159 then found = true end end
+	ok(not found, "not at level 40")
+end)

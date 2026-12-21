@@ -6,6 +6,60 @@ that version's section.
 
 ## Unreleased
 
+## 0.3.32 (2026-12-21)
+
+### Pathwise Heal: keybinds, like the game's own
+- Clicks and hover keys are now one list, Keybinds, under /pwheal >
+  Healing. Click Create a keybind, press what you want, then type or drag
+  its spell. Press a mouse button on the box (left, right, middle, 4 or 5),
+  roll the mouse wheel, or press a key, alone or with any of Shift, Ctrl and
+  Alt (two or three at once work too: Ctrl + Shift + Mouse button 4).
+- A mouse button is that click on a frame. A key or the mouse wheel casts on
+  whoever your mouse is over, in a fight too; over a healing frame it takes
+  the place of what it does elsewhere (the wheel casts there instead of
+  zooming). Keys are kept per spec, up to 10, as hover keys were.
+- The × beside a keybind removes it. One you press that's already in the
+  list says so.
+- Everything you had set is kept and shows in the list.
+- The tooltip over a healing frame lists what your keybinds do: hover for
+  the plain ones, hold Shift, Ctrl or Alt and it changes to theirs. Turn it
+  off with Show them in the tooltip.
+- Not checked in game.
+
+### Pathwise Heal: profiles
+- Keep different spells for different purposes, in profiles you name
+  yourself. Each profile has its own keybinds and spec.
+- Under /pwheal > Healing > Profiles, click Create a profile, name it and
+  Save. It joins the list and starts empty: make its keybinds, or Use the
+  preset to fill it. The clicks you had become the Default profile, unchanged.
+- Switch with the Profile dropdown, or /pwheal profile and its name (a
+  macro works too; /pwheal profile alone lists them). Switched in a fight,
+  the frames keep the old clicks until it ends.
+- Delete a profile from the same place (it asks twice); the last one stays.
+- Profiles belong to the character, like the clicks always have.
+- Not yet checked in game.
+
+### Forever's new raids
+- Pathwise Loot: Hyjal Summit is listed as a 20-player raid and The Barrow
+  Deeps as a 10-player one (the client says 0 players; the sizes are from
+  Blizzard's raid announcement). Their bosses are listed, but not their
+  drops: Forever keeps those on its servers. Kill a boss there with Pathwise
+  Loot on and every drop you see is listed under it.
+- Pathwise: **Onyxia's Lair** is in the guide's dungeons and raids for your
+  level (level 60, its entrance in Dustwallow Marsh, its attunement quest).
+  It was left out before: QuestieDB has only Onyxia and her whelps in it,
+  too few monsters for the old rule.
+- Pathwise Encounters: a boss it doesn't know, fought in a raid-sized group
+  (10 or more), is a raid fight: its header, time, kill or wipe line and
+  pull history, even with the header for other bosses off. The game's own
+  encounter timeline shows as before. No timers of Pathwise's own for the
+  new raids yet: there is no source for their abilities.
+- Pathwise Gear on its own (without Pathwise): quest rewards from 692
+  quests for one faction's races show in Best in Slot (Level) again. Gear's
+  copy of the data had their race lists broken (a number too big for the
+  tool that built it), which hid them from every race but Forever's new ones.
+- Not checked in game.
+
 ## 0.3.31 (2026-12-17)
 
 ### Pathwise Heal: buffs and debuffs stay on in a fight

@@ -163,7 +163,10 @@ function E.Start(id, name, difficulty, size, test)
 	if type(id) ~= "number" then return end
 	if fight then E.Finish(false, true) end
 	local data = D.ENCOUNTERS[id]
-	local raid = D.RaidOf(id)
+	-- A boss of a raid the data does not list yet (Forever's raids of 9
+	-- December 2026 keep their bosses on the server): a raid fight all the
+	-- same when the game says the group is raid-sized.
+	local raid = D.RaidOf(id) or ((tonumber(readable(size)) or 0) >= 10 and { key = "unlisted", name = "Raid", ids = {} }) or nil
 	if not data and not raid and not ns.Get("enc.dungeons") then return end
 	fight = { id = id, name = (data and data.name) or (type(name) == "string" and name) or D.BOSSES[id] or ("Encounter " .. id),
 		data = data, raid = raid, difficulty = readable(difficulty), size = readable(size), start = now(), test = test }
