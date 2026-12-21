@@ -322,6 +322,14 @@ HEAL_PROFILES = """
         local function atProfiles() atText("Profiles") end
 """
 
+KEYBINDS = """
+        local C = ns.HealClicks
+        C.SetKeybind({ key = "SHIFT-Q" }, "Flash Heal")
+        C.SetKeybind({ key = "MOUSEWHEELUP" }, "Renew")
+        C.Set("ctrl-shift-4", "Power Word: Shield")
+        ns.Config.Render()
+"""
+
 KIT_SCENES = {
     "ui-options": ("PathwiseUI", 'SlashCmdList.PATHWISEUI("")'),
     "loot-browser": ("Pathwise_Loot", "ns.LootBrowser.Show()"),
@@ -338,14 +346,20 @@ KIT_SCENES = {
             if f.shown and f.label and f.label.GetText and f.label:GetText() == "Name your profile" then f.box:SetText("Raid healing") end
         end
         atProfiles()"""),
-    # Every click, with a few of the new modifier clicks set.
-    "heal-clicks": ("Pathwise_Heal", HEAL_PROFILES + """
-        local C = ns.HealClicks
-        C.Set("shift-3", "Renew") C.Set("shift-4", "Power Word: Shield")
-        C.Set("ctrl-3", "Dispel Magic") C.Set("ctrl-4", C.TARGET)
-        C.Set("alt-4", "Prayer of Mending") C.Set("alt-5", "Binding Heal")
-        ns.Config.Render()
+    # Keybinds: the preset's clicks plus a key, the wheel and a two-modifier
+    # click of your own; then Create a keybind listening; then a new one
+    # (Shift + Mouse button 4) waiting for its spell.
+    "heal-keybinds": ("Pathwise_Heal", HEAL_PROFILES + KEYBINDS + """
         atText("Left click")"""),
+    "heal-keybinds-capture": ("Pathwise_Heal", HEAL_PROFILES + KEYBINDS + """
+        clickText("Create a keybind")
+        atText("Alt + Right click")"""),
+    "heal-keybinds-new": ("Pathwise_Heal", HEAL_PROFILES + KEYBINDS + """
+        local C = ns.HealClicks
+        local state, kb = C.Capture("SHIFT-BUTTON4")
+        C.newBind = kb
+        ns.Config.Render()
+        atText("Alt + Right click")"""),
     "heal-profiles-new": ("Pathwise_Heal", HEAL_PROFILES + """
         clickText("Create a profile")
         ns.HealClicks.NewProfile("Raid healing") ns.HealClicks.creating = nil

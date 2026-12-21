@@ -12,21 +12,25 @@ or its minimap button.
 
 - Your party or raid as a grid built for healing; a priest, druid, paladin or
   shaman is asked once, and anyone can turn it on: type /pwheal.
-- Click-casting: each click casts a spell you pick on the person you click;
-  type the name or drag it from your spellbook. Left, right, middle and
-  mouse buttons 4 and 5, each alone or with Shift, Ctrl or Alt: 20 clicks.
-- Hover keys: your own keyboard keys (with Shift, Ctrl or Alt if you like),
-  each casting a spell on whoever your mouse is over, in a fight too. Up to
-  10, kept per spec. Over a healing frame they replace what the key does
-  elsewhere.
-- Profiles: named sets of clicks, hover keys and spec (PvE, PvP, Raid...),
+- Keybinds, like the game's own Key Bindings: under /pwheal > Healing >
+  Keybinds, click Create a keybind, press what you want, then give it a
+  spell (type the name or drag it from your spellbook). Press a mouse button
+  on the box (left, right, middle, 4 or 5), roll the mouse wheel or press a
+  key, alone or with any of Shift, Ctrl and Alt. A mouse button is that click
+  on a frame; a key or the wheel casts on whoever your mouse is over, in a
+  fight too, and over a healing frame takes the place of what it does
+  elsewhere (keys: up to 10, kept per spec). The × beside one removes it.
+- The tooltip over a frame lists your keybinds: hover for the plain ones,
+  hold Shift, Ctrl or Alt to see theirs (Show them in the tooltip turns it
+  off).
+- Profiles: named sets of keybinds and spec (PvE, PvP, Raid...),
   per character. Your first set is Default. Under /pwheal > Healing >
   Profiles, click Create a profile, give it any name and Save: it joins the
-  list and starts empty, for the spells you assign (or Use the preset to fill
-  it). Switch with the Profile dropdown or
+  list and starts empty, for the keybinds you make (or Use the preset to
+  fill it). Switch with the Profile dropdown or
   /pwheal profile <name>, which works in a macro. In a fight the frames keep
   the old clicks until it ends.
-- Trinkets: a click or a hover key can use your top or bottom trinket on
+- Trinkets: a keybind can use your top or bottom trinket on
   the person (type trinket 1 or trinket 2, or drag a worn trinket from your
   character pane onto the box). Whatever trinket is in that slot is used.
 - A preset for every healing spec: Holy or Discipline Priest, Restoration

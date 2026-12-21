@@ -180,7 +180,7 @@ test("profiles: the options page names, saves, switches and deletes them, its co
 		end
 	end
 	local texts = table.concat(stub.texts(), " | ")
-	ok(texts:find("Profiles", 1, true) and texts:find("Click-casting", 1, true), texts)
+	ok(texts:find("Profiles", 1, true) and texts:find("Keybinds", 1, true), texts)
 	ok(not row("Delete this profile"), "one profile: nothing to delete")
 	-- Default to start; Create a profile opens a box to name it, with Save.
 	eq(row("Profile").control.pwText:GetText(), "Default", "Default to start")
@@ -193,7 +193,7 @@ test("profiles: the options page names, saves, switches and deletes them, its co
 	eq(field.box:GetWidth() + 6 + field.control:GetWidth(), 190, "box and button: 190 wide together")
 	eq(row("Profile").control:GetWidth(), 190, "the profile dropdown")
 	eq(row("Spec").control:GetWidth(), 190, "the spec dropdown")
-	eq(row("Left click").box:GetWidth(), 190, "a click box")
+	eq(row("Left click").box:GetWidth(), 190, "a keybind's box")
 	-- Cancel closes it, nothing made.
 	ok(stub.clickLabel("Cancel"))
 	ok(not row("Name your profile"), "closed")
@@ -211,7 +211,8 @@ test("profiles: the options page names, saves, switches and deletes them, its co
 	eq(table.concat(C.Profiles(), ","), "Default,Raid healing", "in the list")
 	ok(not row("Name your profile"), "the box goes")
 	eq(row("Profile").control.pwText:GetText(), "Raid healing")
-	eq(row("Left click").box:GetText(), "", "starts empty")
+	ok(not row("Left click"), "starts empty: no keybinds")
+	ok(row("New keybind"), "Create a keybind, to make its own")
 	-- The dropdown switches back.
 	local drop = row("Profile")
 	ok(drop and drop.control.pwOnPick, "the profile dropdown")

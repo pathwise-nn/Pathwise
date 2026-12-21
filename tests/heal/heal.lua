@@ -141,50 +141,52 @@ test("healing: clicks are the frame's own attributes, and wait for the end of co
 	eq(b:GetAttribute("type1"), nil, "cleared")
 end)
 
-test("healing: every mouse button, alone or with Shift, Ctrl or Alt, has its own click", function()
+test("healing: every mouse button, alone or with any of Alt, Ctrl and Shift, can be a click", function()
 	local stub, ns = fresh(priest)
 	ns.Set("heal.enabled", true)
 	local C = ns.HealClicks
 	local b = frame(ns, "player")
-	eq(#C.COMBOS, 20, "5 buttons, alone and with each of 3 modifiers")
+	eq(#C.COMBOS, 40, "5 buttons, alone and with each mix of 3 modifiers")
 	local seen, labels = {}, {}
 	for _, c in ipairs(C.COMBOS) do
 		ok(not seen[c[1]], "listed once: " .. c[1])
 		ok(not labels[c[2]], "its own label: " .. c[2])
 		seen[c[1]], labels[c[2]] = true, true
 	end
-	for _, mod in ipairs({ "", "shift-", "ctrl-", "alt-" }) do
+	for _, mod in ipairs({ "", "shift-", "ctrl-", "alt-", "ctrl-shift-", "alt-shift-", "alt-ctrl-", "alt-ctrl-shift-" }) do
 		for button = 1, 5 do ok(seen[mod .. button], "listed: " .. mod .. button) end
 	end
-	-- Grouped by modifier: the five plain buttons first, then Shift's five.
-	eq(C.COMBOS[4][2], "Mouse button 4")
-	eq(C.COMBOS[6][2], "Shift + left")
-	eq(C.COMBOS[8][2], "Shift + middle")
-	eq(C.COMBOS[14][2], "Ctrl + mouse 4")
-	eq(C.COMBOS[20][2], "Alt + mouse 5")
-	-- The new ones start empty (no preset fills them) and work like the rest.
+	-- Grouped by modifier, labelled the way the game names the modifiers.
+	eq(C.ComboLabel("4"), "Mouse button 4")
+	eq(C.ComboLabel("shift-1"), "Shift + Left click")
+	eq(C.ComboLabel("ctrl-shift-4"), "Ctrl + Shift + Mouse button 4")
+	eq(C.ComboLabel("alt-ctrl-shift-5"), "Alt + Ctrl + Shift + Mouse button 5")
+	eq(C.COMBOS[6][1], "shift-1", "the plain five, then Shift's")
+	-- What you press -> a click (mouse buttons 1-5) or a hover key (the rest).
+	eq(select(2, C.FromChord("BUTTON1")), "1")
+	eq(select(2, C.FromChord("SHIFT-BUTTON3")), "shift-3")
+	eq(select(2, C.FromChord("ALT-CTRL-SHIFT-BUTTON4")), "alt-ctrl-shift-4")
+	eq(C.FromChord("CTRL-BUTTON5"), "click")
+	eq(C.FromChord("BUTTON6"), "key", "button 6 and up: a key binding")
+	eq(C.FromChord("SHIFT-MOUSEWHEELUP"), "key", "the wheel: a key binding")
+	eq(C.FromChord("Q"), "key")
+	eq(C.KeyLabel("SHIFT-MOUSEWHEELUP"), "Shift + Mouse wheel up")
+	eq(C.KeyLabel("CTRL-BUTTON6"), "Ctrl + Mouse button 6")
+	-- Unbound ones are nothing on the frame; bound, they work like the rest,
+	-- two modifiers at once too (the game's prefix order: alt-ctrl-shift-).
 	eq(C.Get("shift-3"), nil)
 	eq(b:GetAttribute("shift-type3"), nil)
 	C.Set("shift-3", "Renew")
 	C.Set("ctrl-4", C.TARGET)
-	C.Set("alt-5", "Flash Heal(Rank 1)")
+	C.Set("ctrl-shift-5", "Flash Heal(Rank 1)")
 	eq(b:GetAttribute("shift-type3"), "spell")
 	eq(b:GetAttribute("shift-spell3"), "Renew")
 	eq(b:GetAttribute("ctrl-type4"), "target")
-	eq(b:GetAttribute("alt-type5"), "spell")
-	eq(b:GetAttribute("alt-spell5"), "Flash Heal(Rank 1)")
+	eq(b:GetAttribute("ctrl-shift-type5"), "spell")
+	eq(b:GetAttribute("ctrl-shift-spell5"), "Flash Heal(Rank 1)")
 	eq(b:GetAttribute("spell1"), "Flash Heal", "the others unchanged")
-	-- The options page has a box for each.
-	local rows
-	for _, page in ipairs(ns.Config.CATEGORIES) do
-		if page.key == "heal" then rows = page.rows() end
-	end
-	ok(rows, "the Healing page")
-	local boxes = {}
-	for _, r in ipairs(rows) do if r[1] == "bind" then boxes[#boxes + 1] = r[3] end end
-	eq(#boxes, 20, "a box per click on the options page")
-	eq(boxes[1], "1")
-	eq(boxes[20], "alt-5")
+	C.Set("ctrl-shift-5", nil)
+	eq(b:GetAttribute("ctrl-shift-type5"), nil, "removed: nothing on the frame")
 end)
 
 test("healing: a lower spell rank, typed or dragged from the spellbook, stays that rank", function()
@@ -222,12 +224,14 @@ test("healing: its options page, typing a spell, and move mode", function()
 	ok(contains(stub.texts(), "Turn them on to set them up"), "short while off")
 	ns.Set("heal.enabled", true)
 	local texts = stub.texts()
-	ok(contains(texts, "Click-casting") and contains(texts, "Shift + left") and contains(texts, "Heals on the way"), table.concat(texts, " | "))
+	ok(contains(texts, "Keybinds") and contains(texts, "Shift + Left click") and contains(texts, "Heals on the way"), table.concat(texts, " | "))
 	ok(stub.clickLabel("By health"))
 	eq(ns.Get("heal.color"), "health")
 	-- Typing a spell in a box.
 	local box
-	for _, f in ipairs(stub.frames) do if f.kind == "EditBox" and f.shown and f.parent and f.parent.pwCombo == "alt-2" then box = f end end
+	for _, f in ipairs(stub.frames) do
+		if f.kind == "EditBox" and f.shown and f.parent and f.parent.label and f.parent.label:GetText() == "Alt + Right click" then box = f end
+	end
 	ok(box, "a box for Alt + right")
 	box:SetText("Abolish Disease")
 	box.scripts.OnEnterPressed(box)

@@ -155,43 +155,186 @@ test("hover keys: keys read and shown the game's way", function()
 	eq(C.KeyLabel(nil), "")
 end)
 
-test("hover keys: the options page sets a key by pressing it, then its spell", function()
+test("keybinds: Create a keybind, press a key, mouse button or the wheel, then give it a spell", function()
 	local stub, ns = fresh(priest)
 	ns.Set("heal.enabled", true)
 	ns.Config.Show("heal")
-	local function rows()
-		local out = {}
-		for _, f in ipairs(stub.frames) do if f.shown and f.pwSlot and f.key then out[f.pwSlot] = f end end
-		return out
+	local C = ns.HealClicks
+	local mods = { alt = false, ctrl = false, shift = false }
+	local was = { _G.IsAltKeyDown, _G.IsControlKeyDown, _G.IsShiftKeyDown }
+	_G.IsAltKeyDown = function() return mods.alt end
+	_G.IsControlKeyDown = function() return mods.ctrl end
+	_G.IsShiftKeyDown = function() return mods.shift end
+	local function hold(a, c, s) mods.alt, mods.ctrl, mods.shift = a or false, c or false, s or false end
+	local function texts() return table.concat(stub.texts(), " | ") end
+	local function capture()
+		for _, f in ipairs(stub.frames) do
+			local t = rawget(f, "text")
+			if f.shown and f.parent and f.parent.shown and type(t) == "table" and t.text == "Press a button or key" and f.scripts.OnKeyDown then return f end
+		end
 	end
-	local texts = table.concat(stub.texts(), " | ")
-	ok(texts:find("Hover keys", 1, true), texts)
-	local r = rows()
-	ok(r[1] and not r[2], "one empty slot to start")
-	local k = r[1].key
-	k.scripts.OnClick(k, "LeftButton")
-	ok(k.pwListening, "listening for a key")
+	local function boxOf(label)
+		for _, f in ipairs(stub.frames) do
+			local row = f.parent
+			if f.kind == "EditBox" and f.shown and row and row.shown and rawget(row, "remove") and row.label:GetText() == label then return f, row end
+		end
+	end
+	ok(texts():find("Keybinds", 1, true), texts())
+	ok(not texts():find("Hover keys", 1, true), "one list for clicks and keys")
+	ok(boxOf("Left click") and boxOf("Alt + Right click"), "the preset's clicks are in it")
+	ok(not capture(), "not listening until you ask")
+
+	-- A key, with Shift: a hover key. Nothing is saved until it has a spell.
+	ok(stub.clickLabel("Create a keybind"))
+	local k = capture()
+	ok(k, "listening")
 	k.scripts.OnKeyDown(k, "LSHIFT")
-	ok(k.pwListening, "Shift alone: still waiting")
-	_G.IsShiftKeyDown = function() return true end
+	ok(capture(), "Shift alone: still waiting")
+	hold(false, false, true)
 	k.scripts.OnKeyDown(k, "Q")
-	_G.IsShiftKeyDown = function() return false end
-	eq(ns.HealClicks.Key(1), "SHIFT-Q")
-	local box = rows()[1].box
+	hold()
+	ok(not capture(), "done listening")
+	local box = boxOf("Shift + Q")
+	ok(box, "a row for Shift + Q")
+	ok(texts():find("New: type its spell", 1, true), "marked new")
+	eq(C.Key(1), nil, "not saved yet")
 	box:SetText("Flash Heal")
 	box.scripts.OnEnterPressed(box)
-	local key, spell = ns.HealClicks.Key(1)
-	eq(spell, "Flash Heal")
-	ok(rows()[2], "a second slot to add another")
-	-- Right click clears the key.
-	local k1 = rows()[1].key
-	k1.scripts.OnClick(k1, "RightButton")
-	eq(ns.HealClicks.Key(1), nil)
-	-- Escape stops listening without changing anything.
-	k1.scripts.OnClick(k1, "LeftButton")
-	k1.scripts.OnKeyDown(k1, "ESCAPE")
-	ok(not k1.pwListening)
-	eq(ns.HealClicks.Key(1), nil)
+	eq(C.Key(1), "SHIFT-Q")
+	eq(select(2, C.Key(1)), "Flash Heal")
+	ok(boxOf("Shift + Q"), "in the list")
+	ok(not texts():find("New: type its spell", 1, true), "no longer new")
+
+	-- A mouse button clicked on the box, with Ctrl and Shift: the frame's own click.
+	ok(stub.clickLabel("Create a keybind"))
+	k = capture()
+	hold(false, true, true)
+	k.scripts.OnClick(k, "Button4")
+	hold()
+	box = boxOf("Ctrl + Shift + Mouse button 4")
+	ok(box, "a row for Ctrl + Shift + Mouse button 4")
+	box:SetText("Renew")
+	box.scripts.OnEnterPressed(box)
+	eq(C.Get("ctrl-shift-4"), "Renew")
+
+	-- The wheel, with Alt: a hover key (the game binds the wheel like a key).
+	ok(stub.clickLabel("Create a keybind"))
+	k = capture()
+	hold(true)
+	k.scripts.OnMouseWheel(k, -1)
+	hold()
+	box = boxOf("Alt + Mouse wheel down")
+	ok(box, "a row for Alt + Mouse wheel down")
+	box:SetText("Power Word: Shield")
+	box.scripts.OnEnterPressed(box)
+	eq(C.Key(2), "ALT-MOUSEWHEELDOWN")
+	eq(select(2, C.Key(2)), "Power Word: Shield")
+
+	-- One already in your list: said so, and nothing new.
+	ok(stub.clickLabel("Create a keybind"))
+	k = capture()
+	k.scripts.OnClick(k, "LeftButton")
+	ok(texts():find("Left click is already in your list", 1, true), texts())
+	ok(not texts():find("New: type its spell", 1, true))
+
+	-- A new one left without a spell goes when you remove it; Escape and
+	-- Cancel stop listening, changing nothing.
+	ok(stub.clickLabel("Create a keybind"))
+	k = capture()
+	k.scripts.OnKeyDown(k, "E")
+	local _, row = boxOf("E")
+	row.remove.scripts.OnClick(row.remove)
+	ok(not boxOf("E"), "gone")
+	eq(C.Key(3), nil)
+	ok(stub.clickLabel("Create a keybind"))
+	k = capture()
+	k.scripts.OnKeyDown(k, "ESCAPE")
+	ok(not capture(), "Escape: not listening")
+	ok(stub.clickLabel("Create a keybind"))
+	ok(stub.clickLabel("Cancel"))
+	ok(not capture(), "Cancel: not listening")
+
+	-- Removing one from the list: a key, then a click.
+	_, row = boxOf("Shift + Q")
+	row.remove.scripts.OnClick(row.remove)
+	eq(C.Key(1), nil)
+	ok(not boxOf("Shift + Q"))
+	_, row = boxOf("Ctrl + Shift + Mouse button 4")
+	row.remove.scripts.OnClick(row.remove)
+	eq(C.Get("ctrl-shift-4"), nil)
+	ok(not boxOf("Ctrl + Shift + Mouse button 4"))
+
+	-- Ten keys at most for a spec.
+	for i = 1, C.MAX_KEYS do C.SetKeybind({ key = "F" .. i }, "Renew") end
+	ok(stub.clickLabel("Create a keybind"))
+	k = capture()
+	k.scripts.OnKeyDown(k, "G")
+	ok(texts():find("You have 10 keys", 1, true), texts())
+	ok(not boxOf("G"))
+	_G.IsAltKeyDown, _G.IsControlKeyDown, _G.IsShiftKeyDown = was[1], was[2], was[3]
+end)
+
+test("keybinds: the tooltip over a frame lists them for the modifiers you hold", function()
+	local stub, ns = fresh(priest)
+	ns.Set("heal.enabled", true)
+	local C = ns.HealClicks
+	local b = frame(ns, "party1")
+	C.SetKeybind({ key = "SHIFT-Q" }, "Flash Heal")
+	C.SetKeybind({ key = "MOUSEWHEELUP" }, "Renew")
+	C.Set("ctrl-shift-4", "Power Word: Shield")
+	local mods = { alt = false, ctrl = false, shift = false }
+	local was = { _G.IsAltKeyDown, _G.IsControlKeyDown, _G.IsShiftKeyDown, GameTooltip.AddLine }
+	_G.IsAltKeyDown = function() return mods.alt end
+	_G.IsControlKeyDown = function() return mods.ctrl end
+	_G.IsShiftKeyDown = function() return mods.shift end
+	local lines
+	function GameTooltip:AddLine(text) lines[#lines + 1] = { text } end
+	local function shown()
+		local out = {}
+		for _, l in ipairs(lines) do out[#out + 1] = l[2] and (l[1] .. " = " .. l[2]) or l[1] end
+		return table.concat(out, " | ")
+	end
+	local function draw() lines = {} stub.tooltipLines = lines end
+	-- Nothing held: the plain clicks and keys, and a word about the rest.
+	draw()
+	ns.Heal.Tooltip(b)
+	local t = shown()
+	ok(t:find("Your keybinds", 1, true), t)
+	ok(t:find("Left click = Flash Heal", 1, true), t)
+	ok(t:find("Right click = Renew", 1, true), t)
+	ok(t:find("Ctrl + Left click", 1, true) == nil and t:find("Left click = Target", 1, true) == nil, "not Ctrl's: " .. t)
+	ok(t:find("Mouse wheel up = Renew", 1, true), "the wheel: " .. t)
+	ok(t:find("Hold Shift, Ctrl or Alt for the rest.", 1, true), t)
+	-- Shift pressed: drawn again with Shift's.
+	mods.shift = true
+	draw()
+	stub.fire("MODIFIER_STATE_CHANGED", "LSHIFT", 1)
+	t = shown()
+	ok(t:find("With Shift", 1, true), t)
+	ok(t:find("Left click = Greater Heal", 1, true), "the preset's Shift + left: " .. t)
+	ok(t:find("Right click = Dispel Magic", 1, true), t)
+	ok(t:find("Q = Flash Heal", 1, true), "Shift + Q, as Q: " .. t)
+	ok(not t:find("Mouse wheel up", 1, true), t)
+	-- Ctrl and Shift: the two-modifier click.
+	mods.ctrl = true
+	draw()
+	stub.fire("MODIFIER_STATE_CHANGED", "LCTRL", 1)
+	t = shown()
+	ok(t:find("With Ctrl + Shift", 1, true), t)
+	ok(t:find("Mouse button 4 = Power Word: Shield", 1, true), t)
+	-- Alt: nothing bound there.
+	mods.ctrl, mods.shift, mods.alt = false, false, true
+	draw()
+	stub.fire("MODIFIER_STATE_CHANGED", "LALT", 1)
+	t = shown()
+	ok(t:find("With Alt", 1, true) and t:find("Left click = Prayer of Healing", 1, true), t)
+	-- Off in the options: just the unit.
+	mods.alt = false
+	ns.Set("heal.bindTips", false)
+	draw()
+	ns.Heal.Tooltip(b)
+	eq(shown(), "", "no keybinds in the tooltip")
+	_G.IsAltKeyDown, _G.IsControlKeyDown, _G.IsShiftKeyDown, GameTooltip.AddLine = was[1], was[2], was[3], was[4]
 end)
 
 test("trinkets: a click or a hover key uses your top or bottom trinket on them", function()

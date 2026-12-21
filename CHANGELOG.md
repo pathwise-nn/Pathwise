@@ -8,20 +8,29 @@ that version's section.
 
 ## 0.3.32 (2026-12-21)
 
-### Pathwise Heal: more clicks
-- Middle click and mouse buttons 4 and 5 now work with Shift, Ctrl and Alt
-  too, like left and right: 20 clicks in all (Shift + middle, Ctrl + mouse
-  4, Alt + mouse 5 and so on). The new ones start empty for you to assign,
-  in every profile.
-- The click list on /pwheal > Healing is grouped: the five buttons alone,
-  then with Shift, with Ctrl and with Alt.
+### Pathwise Heal: keybinds, like the game's own
+- Clicks and hover keys are now one list, Keybinds, under /pwheal >
+  Healing. Click Create a keybind, press what you want, then type or drag
+  its spell. Press a mouse button on the box (left, right, middle, 4 or 5),
+  roll the mouse wheel, or press a key, alone or with any of Shift, Ctrl and
+  Alt (two or three at once work too: Ctrl + Shift + Mouse button 4).
+- A mouse button is that click on a frame. A key or the mouse wheel casts on
+  whoever your mouse is over, in a fight too; over a healing frame it takes
+  the place of what it does elsewhere (the wheel casts there instead of
+  zooming). Keys are kept per spec, up to 10, as hover keys were.
+- The × beside a keybind removes it. One you press that's already in the
+  list says so.
+- Everything you had set is kept and shows in the list.
+- The tooltip over a healing frame lists what your keybinds do: hover for
+  the plain ones, hold Shift, Ctrl or Alt and it changes to theirs. Turn it
+  off with Show them in the tooltip.
 - Not checked in game.
 
 ### Pathwise Heal: profiles
 - Keep different spells for different purposes, in profiles you name
-  yourself. Each profile has its own clicks, hover keys and spec.
+  yourself. Each profile has its own keybinds and spec.
 - Under /pwheal > Healing > Profiles, click Create a profile, name it and
-  Save. It joins the list and starts empty: assign its spells, or Use the
+  Save. It joins the list and starts empty: make its keybinds, or Use the
   preset to fill it. The clicks you had become the Default profile, unchanged.
 - Switch with the Profile dropdown, or /pwheal profile and its name (a
   macro works too; /pwheal profile alone lists them). Switched in a fight,
