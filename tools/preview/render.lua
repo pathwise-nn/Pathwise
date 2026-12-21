@@ -171,6 +171,39 @@ function Widget:SetColorTexture(r, g, b, a)
 	if self.kind == "FontString" then self.textColor = { r, g, b, a } return end
 	baseColor(self, r, g, b, a) rawset(self, "fill", "color") rawset(self, "gradient", nil)
 end
+-- Status bars: the fill is a texture of the bar's own, from the left edge,
+-- as wide as the value is of the range (worked out when the picture is taken).
+local function barFill(bar)
+	local t = rawget(bar, "barFill")
+	if not t then
+		t = bar:CreateTexture(nil, "ARTWORK")
+		t:SetPoint("TOPLEFT", bar, "TOPLEFT")
+		t:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT")
+		local c = rawget(bar, "barColor") or { 1, 1, 1 }
+		t:SetColorTexture(c[1], c[2], c[3], 1)
+		rawset(bar, "barFill", t)
+	end
+	return t
+end
+function Widget:SetStatusBarTexture() barFill(self) end
+function Widget:GetStatusBarTexture() return barFill(self) end
+local baseBarColor = rawget(Widget, "SetStatusBarColor")
+function Widget:SetStatusBarColor(r, g, b, a)
+	if baseBarColor then baseBarColor(self, r, g, b, a) end
+	barFill(self):SetColorTexture(r, g, b, a or 1)
+end
+local function sizeBars()
+	for _, bar in ipairs(stub.frames) do
+		local t = rawget(bar, "barFill")
+		if t then
+			local lo, hi = tonumber(rawget(bar, "min")) or 0, tonumber(rawget(bar, "max")) or 1
+			local v = tonumber(rawget(bar, "value")) or 0
+			local frac = hi > lo and math.max(0, math.min(1, (v - lo) / (hi - lo))) or 0
+			local w = bar:GetWidth() or 0
+			if frac <= 0 or w <= 0 then t:Hide() else t:Show() t:SetWidth(w * frac) end
+		end
+	end
+end
 function Widget:IsVisible()
 	local f = self
 	while f do
@@ -369,6 +402,7 @@ local function skipped(region)
 end
 
 function render.Dump()
+	sizeBars()
 	local out = {}
 	for _, r in ipairs(stub.frames) do
 		local kind = r.kind

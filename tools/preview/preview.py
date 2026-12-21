@@ -330,6 +330,89 @@ KEYBINDS = """
         ns.Config.Render()
 """
 
+# Pathwise Heal's frames for a party of five (a priest and four others),
+# with the keybinds above, Korvash's frame hovered; then the tooltip that
+# frame shows, drawn here from the code's own lines (HealClicks.TipLines):
+# the game's tooltip itself isn't drawn by the preview.
+HEAL_FRAMES = """
+        local stub = preview_stub
+        local P = function(name, class, hp, max, ptype, pw, pmax)
+            return { name = name, level = 60, class = class, player = true, reaction = 5, health = hp, max = max, power = pw, pmax = pmax, ptype = ptype }
+        end
+        stub.units.player = P("Aelwyn", "PRIEST", 3900, 4200, "MANA", 4800, 5600)
+        stub.units.party1 = P("Brannoc", "WARRIOR", 5200, 6100, "RAGE", 40, 100)
+        stub.units.party2 = P("Thessaly", "MAGE", 1900, 3100, "MANA", 3000, 5200)
+        stub.units.party3 = P("Korvash", "ROGUE", 2400, 3600, "ENERGY", 80, 100)
+        stub.units.party4 = P("Ilyra", "DRUID", 3500, 3800, "MANA", 4100, 4600)
+        stub.player.class = "PRIEST"
+        -- The test client knows three classes; the game knows them all.
+        RAID_CLASS_COLORS.PRIEST = { r = 1, g = 1, b = 1 }
+        RAID_CLASS_COLORS.DRUID = { r = 1, g = 0.49, b = 0.04 }
+        ns.Set("heal.enabled", true)
+        local C = ns.HealClicks
+        C.Refresh()
+        C.SetKeybind({ key = "SHIFT-Q" }, "Flash Heal")
+        C.SetKeybind({ key = "MOUSEWHEELUP" }, "Renew")
+        C.Set("ctrl-shift-4", "Power Word: Shield")
+        local frames = {}
+        for i, u in ipairs({ "player", "party1", "party2", "party3", "party4" }) do
+            local b = CreateFrame("Button", nil, UIParent)
+            ns.Heal.NewButton(b)
+            ns.Heal.SetUnit(b, u)
+            b:ClearAllPoints()
+            b:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 140, -230 - (i - 1) * 46)
+            ns.Heal.Update(b)
+            frames[i] = b
+        end
+        frames[4].hover:SetColorTexture(1, 1, 1, 0.1)
+        local T = ns.Theme
+        local function edge(f, a, b, w, h)
+            local t = f:CreateTexture(nil, "BORDER")
+            t:SetColorTexture(0.55, 0.58, 0.65, 1)
+            t:SetPoint(a) t:SetPoint(b)
+            if w then t:SetWidth(w) else t:SetHeight(h) end
+        end
+        function tooltip(prefix, caption, point, x, y)
+            local title, lines, others = C.TipLines(prefix)
+            local f = CreateFrame("Frame", nil, UIParent)
+            local bg = f:CreateTexture(nil, "BACKGROUND")
+            bg:SetAllPoints()
+            bg:SetColorTexture(0.03, 0.05, 0.1, 0.94)
+            edge(f, "TOPLEFT", "TOPRIGHT", nil, 1) edge(f, "BOTTOMLEFT", "BOTTOMRIGHT", nil, 1)
+            edge(f, "TOPLEFT", "BOTTOMLEFT", 1) edge(f, "TOPRIGHT", "BOTTOMRIGHT", 1)
+            local top, w = -10, 0
+            local function line(text, c, right, rc, step)
+                local l = T.Text(f, "body")
+                l:SetText(text) l:SetTextColor(c[1], c[2], c[3])
+                l:SetPoint("TOPLEFT", 12, top)
+                local lw = l:GetStringWidth() or 100
+                if right then
+                    local r = T.Text(f, "body")
+                    r:SetText(right) r:SetTextColor(rc[1], rc[2], rc[3])
+                    r:SetPoint("TOPRIGHT", -12, top)
+                    lw = lw + 28 + (r:GetStringWidth() or 60)
+                end
+                w = math.max(w, lw)
+                top = top - (step or 19)
+            end
+            local white, grey, gold, dim = { 1, 1, 1 }, { 0.75, 0.75, 0.75 }, { 1, 0.82, 0 }, { 0.6, 0.6, 0.6 }
+            line("Korvash", white)
+            line("Level 60 Orc Rogue (Player)", white, nil, nil, 29)
+            line(title, gold)
+            if #lines == 0 then line("Nothing set", dim) end
+            for _, l in ipairs(lines) do line(l[1], grey, l[2], white) end
+            if prefix == "" and others then line("Hold Shift, Ctrl or Alt for the rest.", dim) end
+            f:SetSize(math.max(w + 24, 230), -top + 8)
+            f:SetPoint(point, UIParent, point, x, y)
+            if caption then
+                local c = T.Text(UIParent, "body", "text")
+                c:SetText(caption)
+                c:SetPoint("BOTTOMLEFT", f, "TOPLEFT", 2, 8)
+            end
+            return f
+        end
+"""
+
 KIT_SCENES = {
     "ui-options": ("PathwiseUI", 'SlashCmdList.PATHWISEUI("")'),
     "loot-browser": ("Pathwise_Loot", "ns.LootBrowser.Show()"),
@@ -360,6 +443,16 @@ KIT_SCENES = {
         C.newBind = kb
         ns.Config.Render()
         atText("Alt + Right click")"""),
+    # The tooltip in the game's default place (bottom right), nothing held.
+    "heal-tip": ("Pathwise_Heal", HEAL_FRAMES + """
+        tooltip("", nil, "BOTTOMRIGHT", -70, 150)"""),
+    # Every state side by side: nothing held, then each modifier.
+    "heal-tips": ("Pathwise_Heal", HEAL_FRAMES + """
+        tooltip("", "Nothing held", "TOPLEFT", 360, -200)
+        tooltip("shift-", "Holding Shift", "TOPLEFT", 660, -200)
+        tooltip("ctrl-", "Holding Ctrl", "TOPLEFT", 960, -200)
+        tooltip("alt-", "Holding Alt", "TOPLEFT", 1260, -200)
+        tooltip("ctrl-shift-", "Holding Ctrl + Shift", "TOPLEFT", 660, -520)"""),
     "heal-profiles-new": ("Pathwise_Heal", HEAL_PROFILES + """
         clickText("Create a profile")
         ns.HealClicks.NewProfile("Raid healing") ns.HealClicks.creating = nil
@@ -382,6 +475,7 @@ def run_kit(name, theme):
         ns.Theme.UseScheme(theme)
     stub.login(addon)
     g.stub_frames = lambda: stub.frames
+    g.preview_stub = stub
     rt.eval("function(ns) " + opener + " end")(ns)
     stub.advance(1)  # windows fade in
     items = [{k: it[k] for k in it} for it in lua_list(render.Dump())]
