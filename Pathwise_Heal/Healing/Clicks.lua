@@ -786,6 +786,14 @@ function C.FromCursor()
 end
 
 ns.RegisterEvent("PLAYER_REGEN_ENABLED", function() if C.pending then C.pending = false C.Refresh() end end)
+-- A fight starts while the options wait for a new keybind: stop waiting, so
+-- the key pressed to move or cast does that and is not taken as the keybind.
+ns.RegisterEvent("PLAYER_REGEN_DISABLED", function()
+	if not C.capturing then return end
+	C.capturing = nil
+	C.bindNote = "A fight started: make it once the fight ends."
+	ns.Fire("SETTING_CHANGED", "heal.binds")
+end)
 -- New spells, a level or talents: fill in what the preset can now cast.
 for _, ev in ipairs({ "SPELLS_CHANGED", "LEARNED_SPELL_IN_SKILL_LINE", "PLAYER_LEVEL_UP", "PLAYER_TALENT_UPDATE",
 	"CHARACTER_POINTS_CHANGED", "ACTIVE_TALENT_GROUP_CHANGED" }) do

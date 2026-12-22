@@ -17,7 +17,7 @@ const { execFileSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..', '..');
 const PRODUCT = 'wowf';
-const TABLES = ['Map', 'Difficulty', 'DungeonEncounter', 'ItemSparse', 'Item'];
+const TABLES = ['Map', 'Difficulty', 'DungeonEncounter', 'ItemSparse', 'Item', 'Criteria', 'CriteriaTree'];
 
 async function newestBuild() {
 	const r = await fetch('https://wago.tools/api/builds');

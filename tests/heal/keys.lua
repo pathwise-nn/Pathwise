@@ -254,6 +254,23 @@ test("keybinds: Create a keybind, press a key, mouse button or the wheel, then g
 	ok(stub.clickLabel("Cancel"))
 	ok(not capture(), "Cancel: not listening")
 
+	-- A fight: the box stops listening (your keys move and cast again), and a
+	-- new one waits for its end.
+	ok(stub.clickLabel("Create a keybind"))
+	ok(capture(), "listening")
+	stub.fire("PLAYER_REGEN_DISABLED")
+	stub.combat = true
+	ok(not capture(), "a fight started: not listening")
+	ok(texts():find("A fight started", 1, true), texts())
+	ok(stub.clickLabel("Create a keybind"))
+	ok(not capture(), "not in a fight")
+	ok(texts():find("You're in a fight", 1, true), texts())
+	stub.combat = false
+	stub.fire("PLAYER_REGEN_ENABLED")
+	ok(stub.clickLabel("Create a keybind"))
+	ok(capture(), "after it: listening")
+	ok(stub.clickLabel("Cancel"))
+
 	-- Removing one from the list: a key, then a click.
 	_, row = boxOf("Shift + Q")
 	row.remove.scripts.OnClick(row.remove)

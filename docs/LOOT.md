@@ -56,9 +56,9 @@ builds the file). Nothing in it is typed in by hand.
 | Fact | Source |
 |---|---|
 | Instances, bosses, encounter ids | Forever's client tables `Map`, `Difficulty`, `DungeonEncounter` (wago.tools, product `wowf`). The client keeps a row per version of some bosses (the dungeon's, twice in places, and a 10- or 20-player raid's); rows of one instance with one name or monster are one boss, and `SAME` maps the others to it. A fight with one row and two bosses who drop loot gets both (`PARTNERS` in the generator: Mograine and Whitemane) |
-| Which monster a boss is | QuestieDB's Forever NPCs: the boss's name inside the instance; a longer or shorter form of it inside the instance ("Kirtonos" / "Kirtonos the Herald"); or the only NPC of that name, when it has no spawn |
+| Which monster a boss is | QuestieDB's Forever NPCs: the boss's name inside the instance; a longer or shorter form of it inside the instance ("Kirtonos" / "Kirtonos the Herald"); the only NPC of that name, when it has no spawn; or the creature the client's achievements count for the fight (`Criteria`, `CriteriaTree`) |
 | What a boss drops | QuestieDB's Forever items (`npcDrops`), corrected as `tools/data/build.lua` corrects them; items dropping from more than 12 monsters (world and trash drops) are left out. Plus drops players saw in game and sent in (`/pwloot export`), checked by hand and kept in `tools/data/reported-drops.lua` with who saw them and when |
-| A boss's portrait | The client's Encounter Journal art (`Interface/EncounterJournal/UI-EJ-BOSS-<name>`), by the boss's exact name in the game's file list (wago.tools' file search). That list covers every WoW client, so whether Forever ships each file is **unverified**: the tab asks the game (`SetTexture` says whether it loaded) and shows the boss's best item when not. 200 of the 345 bosses have one |
+| A boss's portrait | The client's Encounter Journal art (`Interface/EncounterJournal/UI-EJ-BOSS-<name>`), by the boss's exact name in the game's file list (wago.tools' file search). That list covers every WoW client, so whether Forever ships each file is **unverified**: the tab asks the game (`SetTexture` says whether it loaded) and shows the boss's best item when not. 200 of the 368 bosses have one |
 | The items | Forever's `Item` table (slot, type; items the client lacks are left out) and `ItemSparse` (name, quality, levels, classes). `ItemSparse` holds only some items: for the rest the name and levels are QuestieDB's, and the quality comes from the game client in game |
 
 **No drop chances**: QuestieDB has none, and Blizzard ships no loot tables for
@@ -66,18 +66,24 @@ Forever (the client has no Encounter Journal tables; Forever loads only the
 journal's bootstrap).
 
 **The new raids.** Hyjal Summit and The Barrow Deeps, opened on 9 December
-2026: the client (build 1.60.1.71427) lists their bosses, but not their
-drops or their size, and QuestieDB has no Barrow Deeps yet. `NEW_RAIDS` in
-the generator gives their sizes (from Blizzard's announcement) and lists
-them even in a build without their boss rows. Their drops fill in from what
-players see (`Learn.lua`, `Catalog.lua`).
+2026: the client lists their bosses, but not their size; `NEW_RAIDS` in the
+generator gives it (from Blizzard's announcement) and lists them even in a
+build without their boss rows. Which creature each boss is comes from the
+client's own achievements (`Criteria` and `CriteriaTree`: "Amethrax" counts
+kills of creature 259907), since QuestieDB has The Barrow Deeps' drops under
+creatures it has no names for. Fights named after a group or a title (the
+Council of Thorns, the Time-Lost Battalion) are in `MEMBERS`, with the reason
+for each. Still without drops: Nythus the Dreambound, Torment of the Sayaad,
+Del'lynar Songwood, Sonya Darkhallow and Umbrinoth. Those fill in from what
+players see (`Learn.lua`, `Catalog.lua`). A few of the raids' items have no
+name in the client's tables; the game sends it (until then: "Item 278309").
 
-**Gaps.** 47 of the 368 bosses have no monster in QuestieDB's data. Some are
-councils ("The Seven", "The Four Horsemen"); most are in Forever's own and
-Season of Discovery instances (Karazhan Crypts, Scarlet Enclave, Demon Fall
-Canyon). Raids are thin: QuestieDB records few raid drops (Magmadar none). The
-tool prints the full list each time it runs. These bosses fill in from the
-drops players see.
+**Gaps.** 49 of the 368 bosses have no monster in the data, and 66 no drops.
+Some are councils ("The Seven", "The Four Horsemen"); most are in Forever's
+own and Season of Discovery instances (Karazhan Crypts, Scarlet Enclave,
+Demon Fall Canyon). The older raids are thin: QuestieDB records few of their
+drops (Magmadar none). The tool prints the full list each time it runs. These
+bosses fill in from the drops players see.
 
 **Not used**: AtlasLoot Classic. Its licence is GPL-2.0 with no "or any later
 version" grant, which can't be combined with Pathwise's GPL-3.0-only, and its

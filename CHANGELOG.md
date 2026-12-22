@@ -6,6 +6,29 @@ that version's section.
 
 ## Unreleased
 
+Brought up to date with Forever's live client (1.60.1.71542) and QuestieDB's
+newest data (22 December). Not checked in game.
+
+### Pathwise Loot: Hyjal Summit and The Barrow Deeps
+- 17 of the two raids' 22 bosses now list what they drop (none did before).
+  The other five fill in from the drops you and your group see.
+
+### Pathwise
+- Hyjal Summit and The Barrow Deeps are in the dungeon and raid list, with
+  their entrances.
+- 20 more quests, and corrections to 72 others: who gives them and takes them
+  in, where to go, which classes can do them.
+- Alchemy: seven recipes from skill 250 take fewer herbs, as in the game now
+  (Major Mana Potion: 2 Dreamfoil and 1 Icecap). Major Spellblasting and
+  Major Frenzy Potion take a Crystal Vial, not an Imbued Vial.
+- Blacksmithing 1-300: Sentinel's Sabatons take 12 Thorium Bars, not 20, so
+  the route asks for 2,352 bars instead of 2,560.
+
+### Pathwise Heal
+- Create a keybind no longer makes a call the game can block in a fight.
+- If a fight starts while it waits for a key, it stops waiting, so the key
+  you press to move or cast isn't taken as the new keybind.
+
 ## 0.3.32 (2026-12-21)
 
 ### Pathwise Heal: keybinds, like the game's own

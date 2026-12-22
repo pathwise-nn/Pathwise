@@ -104,10 +104,18 @@ test("data: every boss and item it lists exists, with the right shape", function
 		portraits = portraits + 1
 	end
 	ok(portraits >= 150, "most bosses have a portrait")
+	local nameless = 0
 	for id, it in pairs(D.ITEMS) do
-		ok(type(it[1]) == "string" and it[1] ~= "", "item " .. id .. " has a name")
+		ok(type(it[1]) == "string", "item " .. id .. " has a name")
+		-- New items the client has no name for until the server sends it (""):
+		-- few, and never shown blank.
+		if it[1] == "" then
+			nameless = nameless + 1
+			ok(ns.Loot.Item(id, true).name ~= "", "item " .. id .. " is shown with a name")
+		end
 		for k = 2, 7 do ok(type(it[k]) == "number", "item " .. id .. " field " .. k) end
 	end
+	ok(nameless <= 10, "nearly every item has a name: " .. nameless .. " without")
 	ok(D.BUILD:match("^1%.60%.") and D.QUESTIEDB ~= "", "names its sources")
 end)
 
@@ -779,9 +787,10 @@ test("browser: rounded, its cards too; a grip makes it any size, the pin keeps i
 	ok(not g.pwState.held, "and keeps its size")
 end)
 
--- Forever's raids of 9 December 2026: the client (build 1.60.1.71427) lists
--- their bosses but not their drops or size (tools/data/loot.lua, NEW_RAIDS);
--- the drops players see fill them in, under the game's own encounter id.
+-- Forever's raids of 9 December 2026: the client lists their bosses, its
+-- achievements say which creature each is, and QuestieDB what those drop
+-- (tools/data/loot.lua, NEW_RAIDS, creaturesByText, MEMBERS). Drops players see
+-- fill in the rest, under the game's own encounter id.
 test("new raids: Hyjal Summit and The Barrow Deeps are listed; drops seen there join their boss", function()
 	local _, ns = fresh()
 	local L, B, D = ns.Loot, ns.LootBrowser, ns.LootData
@@ -792,8 +801,20 @@ test("new raids: Hyjal Summit and The Barrow Deeps are listed; drops seen there 
 	eq(#barrow.encounters, 9, "The Barrow Deeps' 9 bosses")
 	eq(D.ENCOUNTERS[3484][1], "Amethrax")
 	ok(not L.Instance(169), "the client's unused Emerald Dream map stays out")
+	local function drops(eid, item, npc)
+		local e, has, is = D.ENCOUNTERS[eid], false, false
+		for _, i in ipairs(e[5]) do has = has or i == item end
+		for _, n in ipairs(e[4]) do is = is or n == npc end
+		ok(has, e[1] .. " drops " .. item) ok(is, e[1] .. " is " .. npc)
+	end
+	drops(3484, 277179, 259907) -- Amethrax: Corrupted Amethrax Shard
+	drops(3491, 279493, 259867) -- Chillhowl: Chillhowl's Dominion
+	drops(3341, 278538, 249787) -- Priestess of the Eclipse: Anara Chillwind
+	drops(3339, 278269, 250081) -- Time-Lost Battalion: Basaltus' Seal
+	drops(3349, 278487, 250079) -- The Wild King: Wild God's Favor
+	eq(L.Item(278309, true).name, "Item 278309", "no name in the data: its number, until the game names it")
 	B.Show()
-	ok(B.SelectInstance(2981), "a raid with no known drops can be chosen")
+	ok(B.SelectInstance(2981), "and can be chosen")
 	ok(B.IsShown(), "and the browser still shows")
 	-- A drop seen in game (Learn.lua records it under the encounter id).
 	local seen = ns.Data("seen")

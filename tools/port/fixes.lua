@@ -21,10 +21,20 @@
 --   open = goal                 the goal(s) for every race and class (and a
 --                               step that holds only them)
 --   levels = { min, max }       the route's level range
+--   reagent = goal, item = id, count = n   how many of an item each craft
+--                               takes (from the client's SpellReagents)
+--   total = goal, count = n     how many of an item a "have" goal asks for
 -- A fix that no longer finds its goal or step stops the build, so a fix
 -- never rots silently when the routes change.
 
 local FIXES = {
+	-- Sentinel's Sabatons: the converted route said 20 Thorium Bars each.
+	["forever/professions/blacksmithing"] = {
+		{ why = "the client's SpellReagents (build 1.60.1.71542): 12 Thorium Bars, not 20",
+			reagent = { "craft", 1252311 }, item = 12359, count = 12 },
+		{ why = "26 Sentinel's Sabatons at 12 bars and 51 Huge Thorium Battleaxes at 40",
+			total = { "have", 12359 }, count = 2352 },
+	},
 	-- Ursangous's Paw, Sharptalon's Claw and Shadumbra's Head start quests
 	-- (23, 2, 24) that need The Ashenvale Hunt (6383) handed in (the data's
 	-- prerequisite); a player reported the trophies did not drop without it.
@@ -675,6 +685,17 @@ function M.apply(route, D)
 				if step.title == fix.step then step.note = fix.note hit = true break end
 			end
 			if not hit then fail(route, fix, "no step titled " .. fix.step) end
+		elseif fix.reagent then
+			local s, g = find(route, fix.reagent)
+			local hit
+			for _, r in ipairs(s and route.steps[s][g].reagents or {}) do
+				if r[1] == fix.item then r[2] = fix.count hit = true end
+			end
+			if not hit then fail(route, fix, "no reagent " .. tostring(fix.item) .. " in craft " .. tostring(fix.reagent[2])) end
+		elseif fix.total then
+			local s, g = find(route, fix.total)
+			if not s then fail(route, fix, "no goal to count for item " .. tostring(fix.total[2])) end
+			route.steps[s][g][3] = fix.count
 		elseif fix.levels then
 			route.levels = { fix.levels[1], fix.levels[2] }
 		else

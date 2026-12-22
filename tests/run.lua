@@ -79,6 +79,35 @@ test("the TOC lists every Lua file in the addon folder", function()
 	p:close()
 end)
 
+-- pcall does not help: the client still blocks the call and blames the addon.
+test("no addon calls a function the client keeps from addons", function()
+	local ALLOWED = { DoCountdown = "from a typed /pwenc pull, which the client lets through" }
+	local methods, globals, spaces = {}, {}, {}
+	for line in io.lines("tests/fixtures/forever-restricted-functions.txt") do
+		local space, name = line:match("^(C_%w+)%.(%w+)$")
+		if space then spaces[name] = spaces[name] or {} spaces[name][space] = true
+		elseif line:match("^:%w+$") then methods[line:sub(2)] = true
+		elseif line:match("^%w+$") then globals[line] = true end
+	end
+	ok(methods.SetPropagateKeyboardInput and globals.TargetUnit and spaces.DoCountdown, "the list was read")
+	local p, files = io.popen('git ls-files "Pathwise*/*.lua"'), 0
+	for path in p:lines() do
+		if not path:match("/Data/") and not path:match("/Routes/") then
+			files = files + 1
+			local src = assert(io.open(path)):read("*a"):gsub("%-%-[^\n]*", "")
+			for name in src:gmatch("[.:](%w+)") do
+				ok(not methods[name], path .. " calls " .. name)
+				for space in pairs(not ALLOWED[name] and spaces[name] or {}) do
+					ok(not src:find(space, 1, true), path .. " calls " .. space .. "." .. name)
+				end
+			end
+			for before, name in (" " .. src):gmatch("([^%w_.:\"])(%w+)%s*%(") do ok(not globals[name], path .. " calls " .. name) end
+		end
+	end
+	p:close()
+	ok(files > 100, "looked at every addon: " .. files .. " files")
+end)
+
 test("settings: defaults, saved values, defaults not stored, change message", function()
 	local stub, ns = fresh()
 	stub.login()

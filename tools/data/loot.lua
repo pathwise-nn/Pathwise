@@ -9,8 +9,10 @@
 --     DungeonEncounter (wago.tools, product wowf). The encounter ids are the
 --     ones ENCOUNTER_START, ENCOUNTER_END and the loot history send.
 --   * Which monster a boss is: a QuestieDB Forever NPC found by the boss's
---     name (the rules are at "Bosses" below). Bosses with no such NPC (a
---     council like "The Seven") get none here; the addon learns them in game.
+--     name, or the creature the client's achievements name for the fight
+--     (Criteria, CriteriaTree); the rules are at "Bosses" below. Bosses with
+--     neither (a council like "The Seven") get none here; the addon learns
+--     them in game.
 --   * What a boss drops: QuestieDB's Forever item data (npcDrops), corrected
 --     the way build.lua corrects it. Items that drop from more than
 --     MAX_SOURCES monsters are world or trash drops and left out. QuestieDB
@@ -150,8 +152,8 @@ for _, e in ipairs(csv("DungeonEncounter")) do
 end
 
 -- Forever's raids of 9 December 2026. Build 1.60.1.71346 had their maps but
--- no boss rows; 1.60.1.71427 has the bosses (names and order only: the
--- drops stay on Forever's servers). Either way the client says 0 players, so
+-- no boss rows; from 1.60.1.71427 on it has the bosses (names and order only:
+-- the drops are QuestieDB's). Either way the client says 0 players, so
 -- the sizes come from Blizzard's raid announcement ("World of Warcraft:
 -- Forever Raids Now Live!"). A raid with no boss rows is still listed, so the
 -- loot browser shows it; its bosses and drops fill in from what players see
@@ -201,19 +203,70 @@ local function spawnless(nid)
 	return type(s) ~= "table" or next(s) == nil
 end
 
+-- An instance's own area: the client's, and QuestieDB's (Forever's newest
+-- raids, Hyjal Summit and The Barrow Deeps, have none in the client's Map).
+local function addOwnArea(areas, map)
+	local own = tonumber(maps[map].AreaTableID)
+	if own and own > 0 then areas[own] = true end
+	if Q.areaOfInstance[map] then areas[Q.areaOfInstance[map]] = true end
+end
+
 -- In this order, the first rule that finds any:
 --   1. an NPC of exactly the boss's name inside the instance;
 --   2. one whose name starts with the boss's, or the boss's with its, inside
 --      the instance (the client says "Kirtonos", QuestieDB "Kirtonos the Herald");
 --   3. the only NPC of exactly that name anywhere, when QuestieDB has no
---      spawn for it (nothing places it elsewhere).
-local matched, byRule = 0, { 0, 0, 0 }
+--      spawn for it (nothing places it elsewhere);
+--   4. the creature the client's own achievements name for the fight ("The
+--      Wild King" is creature 250079, whatever QuestieDB calls it), unless
+--      QuestieDB places that creature somewhere else.
+-- Fights named after a group or a title get the rest from MEMBERS.
+
+-- Criteria: type 0 is "kill creature <Asset>", 165 "win encounter <Asset>";
+-- CriteriaTree gives each its text. The fight's names are the encounter's own
+-- and those of its type 165 criteria ("Elder Minderel" for 3342).
+local creaturesByText, textsOf = {}, {}
+do
+	local criteria = {}
+	for _, c in ipairs(csv("Criteria")) do criteria[c.ID] = c end
+	for _, t in ipairs(csv("CriteriaTree")) do
+		local c, text = criteria[t.CriteriaID], norm(t.Description_lang)
+		local asset = c and tonumber(c.Asset)
+		if asset and text ~= "" then
+			if c.Type == "0" then
+				creaturesByText[text] = creaturesByText[text] or {}
+				creaturesByText[text][asset] = true
+			elseif c.Type == "165" then
+				textsOf[asset] = textsOf[asset] or {}
+				textsOf[asset][text] = true
+			end
+		end
+	end
+end
+
+-- The monsters of a fight named after a group or a title, by QuestieDB's
+-- name, each inside the instance.
+--   3340: the row's own name.
+--   3341: QuestieDB's title for Anara Chillwind, "Priestess of the Eclipse".
+--   3342: the row's own name; the client's achievement counts Elder Minderel.
+--   3347: QuestieDB's titles: "Druid", "Augur", "Naturalist" and "Priestess
+--         of Thorns"; the client's achievement counts Elder Sendariel.
+--   3339: Hyjal's only two bosses in QuestieDB that no other fight has, and
+--         one loot list for both ("Vaelorian's Clutches", "Basaltus' Seal").
+local MEMBERS = {
+	[3340] = { "Sylvestris Dusksong", "Stormwraith" },
+	[3341] = { "Anara Chillwind" },
+	[3342] = { "Ala'ro" },
+	[3347] = { "Elder Sendariel", "Lady Starsong", "Baelin Ashleaf", "Mave Whisperwind" },
+	[3339] = { "Basaltus", "Vaelorian" },
+}
+
+local matched, byRule, byCriteria = 0, { 0, 0, 0, 0 }, {}
 for id, enc in pairs(encounters) do
 	local inst = instances[enc.map]
 	local areas = {}
 	for a in pairs(inst.dungeon and areasOf[inst.dungeon] or {}) do areas[a] = true end
-	local own = tonumber(maps[enc.map].AreaTableID)
-	if own and own > 0 then areas[own] = true end
+	addOwnArea(areas, enc.map)
 	local key = norm(enc.name)
 	for _, nid in ipairs(npcsByName[key] or {}) do
 		if inside(nid, areas) then enc.npcs[#enc.npcs + 1] = nid end
@@ -231,6 +284,34 @@ for id, enc in pairs(encounters) do
 	if #enc.npcs == 0 and same and #same == 1 and spawnless(same[1]) then
 		enc.npcs[1] = same[1]
 		byRule[3] = byRule[3] + 1
+	end
+	if #enc.npcs == 0 then
+		local texts = { [key] = true }
+		for text in pairs(textsOf[id] or {}) do texts[text] = true end
+		local found = {}
+		for text in pairs(texts) do
+			for nid in pairs(creaturesByText[text] or {}) do
+				if type(db.Npc[nid]) ~= "table" or spawnless(nid) or inside(nid, areas) then found[nid] = true end
+			end
+		end
+		for nid in pairs(found) do enc.npcs[#enc.npcs + 1] = nid end
+		if #enc.npcs > 0 then
+			byRule[4] = byRule[4] + 1
+			table.sort(enc.npcs)
+			byCriteria[#byCriteria + 1] = ("%s (%s) = %s"):format(enc.name, inst.name, table.concat(enc.npcs, ", "))
+		end
+	end
+	for _, name in ipairs(MEMBERS[id] or {}) do
+		local found = false
+		for _, nid in ipairs(npcsByName[norm(name)] or {}) do
+			if inside(nid, areas) then
+				found = true
+				local have = false
+				for _, n in ipairs(enc.npcs) do have = have or n == nid end
+				if not have then enc.npcs[#enc.npcs + 1] = nid end
+			end
+		end
+		assert(found, "no " .. name .. " inside " .. inst.name)
 	end
 	table.sort(enc.npcs)
 	if #enc.npcs > 0 then matched = matched + 1 else unmatched[#unmatched + 1] = ("%s (%s)"):format(enc.name, inst.name) end
@@ -251,8 +332,7 @@ for _, enc in pairs(encounters) do
 		local inst = instances[enc.map]
 		local areas = {}
 		for a in pairs(inst.dungeon and areasOf[inst.dungeon] or {}) do areas[a] = true end
-		local own = tonumber(maps[enc.map].AreaTableID)
-		if own and own > 0 then areas[own] = true end
+		addOwnArea(areas, enc.map)
 		local found = false
 		for _, nid in ipairs(npcsByName[norm(p.also)] or {}) do
 			if inside(nid, areas) then enc.npcs[#enc.npcs + 1] = nid found = true end
@@ -493,7 +573,7 @@ local f = assert(io.open(OUT, "wb"))
 f:write("-- GENERATED by tools/data/loot.lua (npm run loot). Do not edit by hand:\n")
 f:write("-- change the generator or its sources and rebuild.\n")
 f:write("--\n")
-f:write(("-- Instances, bosses and items: Forever's client tables Map, Difficulty,\n-- DungeonEncounter, ItemSparse and Item (build %s, via wago.tools; (c) Blizzard Entertainment).\n"):format(build))
+f:write(("-- Instances, bosses and items: Forever's client tables Map, Difficulty, DungeonEncounter,\n-- Criteria, CriteriaTree, ItemSparse and Item (build %s, via wago.tools; (c) Blizzard Entertainment).\n"):format(build))
 f:write(("-- Who drops what: QuestieDB's Forever data (commit %s), by the Questie team\n-- and contributors, used under GPL-3.0 (THIRD_PARTY.md). It has no drop chances.\n"):format(commit))
 f:write(("-- Also: %d drops players saw in game and sent in (tools/data/reported-drops.lua).\n"):format(nReported))
 f:write("-- Nothing here comes from AtlasLoot or Wowhead.\n")
@@ -559,6 +639,8 @@ log(("wrote %s: %d instances, %d bosses (%d matched to a monster, %d with loot),
 log(("reported drops added: %d"):format(nReported))
 log(("rows merged into the boss they repeat: %d"):format(nMerged))
 log(("portraits found by name: %d of %d bosses"):format(nPortraits, nEnc))
-log(("bosses matched by name inside: %d, by a longer or shorter name inside: %d, by a unique name with no spawn: %d"):format(byRule[1], byRule[2], byRule[3]))
+log(("bosses matched by name inside: %d, by a longer or shorter name inside: %d, by a unique name with no spawn: %d, by the client's achievements: %d"):format(byRule[1], byRule[2], byRule[3], byRule[4]))
+table.sort(byCriteria)
+log("matched by the client's achievements: " .. table.concat(byCriteria, "; "))
 for k in pairs(skippedMaps) do log("left out: " .. k) end
 log(("no monster in the data for %d bosses: %s"):format(#unmatched, table.concat(unmatched, "; ")))
