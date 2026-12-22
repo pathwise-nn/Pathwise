@@ -6,13 +6,15 @@ that version's section.
 
 ## Unreleased
 
+## 0.3.34 (2026-12-22)
+
 Not checked in game.
 
 ### All addons: no more invisible text
 - Text could be missing the first time you opened a window, until a /reload.
   The game loads a font the first time it draws it, and text written before
-  that stayed blank. Every font and size is now loaded while you log in, and
-  any text the game still drew too early is drawn again by itself.
+  that stayed blank. The fonts the windows use are now loaded while you log
+  in, and any text still drawn too early is drawn again by itself.
 - Pathwise itself is covered too; before, only its buttons were.
 - Buttons and rows measured before their font was there are sized again.
 
