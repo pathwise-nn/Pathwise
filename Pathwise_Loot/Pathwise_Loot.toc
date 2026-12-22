@@ -12,6 +12,7 @@
 Identity.lua
 Kit\Core.lua
 Kit\Theme.lua
+Kit\FontLoad.lua
 Kit\Anim.lua
 Kit\Widgets.lua
 Kit\Movers.lua

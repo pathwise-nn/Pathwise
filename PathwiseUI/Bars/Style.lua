@@ -33,7 +33,7 @@ local function tint(region, r, g, b, a)
 end
 
 local function font(fs, size, flags)
-	if type(fs) == "table" and fs.SetFont then pcall(fs.SetFont, fs, T.FONTS.semibold, size, flags or "OUTLINE") end
+	if type(fs) == "table" and fs.SetFont then T.SetFont(fs, T.FONTS.semibold, size, flags or "OUTLINE", true) end
 end
 
 function B.Style(b)

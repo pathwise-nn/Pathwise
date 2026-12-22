@@ -15,12 +15,15 @@ const path = require('node:path');
 const ROOT = path.resolve(__dirname, '..');
 const FROM = path.join(ROOT, 'PathwiseUI');
 const TARGETS = ['Pathwise_Heal', 'Pathwise_Encounters', 'Pathwise_Loot', 'Pathwise_Insights', 'Pathwise_Bags', 'Pathwise_Gear'];
-const FILES = ['Core.lua', 'Theme.lua', 'Anim.lua', 'Widgets.lua', 'Movers.lua', 'Options.lua', 'Minimap.lua'];
+const FILES = ['Core.lua', 'Theme.lua', 'FontLoad.lua', 'Anim.lua', 'Widgets.lua', 'Movers.lua', 'Options.lua', 'Minimap.lua'];
 const HEADER = (name) => `-- COPIED from PathwiseUI/${name} by tools/kit.js: do not edit here.\n-- Edit PathwiseUI/${name}, then run npm run kit.\n`;
 
 // Every copy: [from, to, expected bytes].
 function plan() {
 	const out = [];
+	// Pathwise has its own theme and widgets, and shares only how fonts load.
+	const font = path.join(FROM, 'FontLoad.lua');
+	out.push([font, path.join(ROOT, 'Pathwise', 'Theme', 'FontLoad.lua'), Buffer.concat([Buffer.from(HEADER('FontLoad.lua')), fs.readFileSync(font)])]);
 	for (const target of TARGETS) {
 		const TO = path.join(ROOT, target);
 		for (const name of FILES) {

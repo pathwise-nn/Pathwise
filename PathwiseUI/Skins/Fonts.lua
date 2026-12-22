@@ -24,8 +24,9 @@ local function cut(name)
 	return T.FONTS.regular
 end
 
--- -> how many fonts were changed
-function F.Apply()
+-- -> how many fonts were changed. again: set through the game's own font
+-- first, so text already drawn in them is drawn once more.
+function F.Apply(again)
 	local on, scale = ns.Get("fonts.pathwise"), ns.Get("fonts.scale") or 1
 	local n = 0
 	for _, name in ipairs(ns.FONT_NAMES or {}) do
@@ -38,6 +39,7 @@ function F.Apply()
 				local set
 				if on then set = { cut(name), math.floor(o[2] * scale * 10 + 0.5) / 10, o[3] or "" }
 				else set = { o[1], o[2], o[3] or "" } end
+				if on and again then pcall(font.SetFont, font, o[1], set[2], set[3]) end
 				if pcall(font.SetFont, font, set[1], set[2], set[3]) then n = n + 1 end
 			end
 		end
@@ -51,6 +53,9 @@ function F.Apply()
 end
 
 ns.On("READY", function() if ns.Get("fonts.pathwise") then F.Apply() end end)
+-- The files are in memory now (FontLoad.lua): any of the game's text that was
+-- written before that draws.
+ns.On("FONTS_READY", function() if ns.Get("fonts.pathwise") then F.Apply(true) end end)
 ns.On("SETTING_CHANGED", function(path)
 	if path == "fonts.pathwise" or path == "fonts.scale" or path == "fonts.*" or path == "*" then F.Apply() end
 end)

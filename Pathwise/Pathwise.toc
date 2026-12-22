@@ -25,6 +25,7 @@ Locales\zhTW.lua
 Data\Data.lua
 Core\Compat.lua
 Theme\Signature.lua
+Theme\FontLoad.lua
 Nav\Waypoint.lua
 Nav\Arrow.lua
 Nav\Compass.lua

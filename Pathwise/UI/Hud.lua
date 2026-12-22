@@ -50,7 +50,7 @@ local function pill(parent, label, primary, onClick, glyph, tip)
 		b.pwText:SetPoint("CENTER")
 		b.pwText:SetText(label)
 		b.pwLabel = label
-		b:SetWidth((b.pwText:GetStringWidth() or 30) + 24)
+		T.FitText(b, b.pwText, 24)
 	end
 	b:SetScript("OnClick", onClick)
 	if tip then
@@ -254,6 +254,7 @@ local function refreshIfShown() if Hud.Shown() then Hud.Refresh() end end
 ns.On("READY", Hud.Show)
 ns.On("HUB_TOGGLED", Hud.Show)
 ns.On("GUIDE_VIEW", refreshIfShown)
+ns.On("FONTS_READY", refreshIfShown)
 ns.On("TRACKER_UPDATED", refreshIfShown)
 ns.On("PLAYER_COORDS", function()
 	if not Hud.Shown() then return end

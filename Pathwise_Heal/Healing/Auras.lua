@@ -37,6 +37,7 @@
 
 local ADDON, ns = ...
 local T = ns.Theme
+for _, size in ipairs({ 8, 9 }) do T.NeedFont(T.TYPE.small[1], size, "OUTLINE") end -- counts and timers on icons
 local H = ns.Heal
 
 H.MAX_BUFFS = 3

@@ -12,6 +12,7 @@
 Identity.lua
 Core.lua
 Theme.lua
+FontLoad.lua
 Anim.lua
 Widgets.lua
 Movers.lua

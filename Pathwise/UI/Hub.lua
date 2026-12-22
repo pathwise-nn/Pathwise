@@ -42,6 +42,7 @@ function Hub.Size()
 end
 Hub.MAX_ROWS = 5
 
+for _, size in ipairs({ 14, 15, 22, 24 }) do T.NeedFont("semibold", size) end -- its titles
 local W = {}
 Hub.frames = W
 
@@ -946,6 +947,11 @@ ns.On("PLAYER_COORDS", function()
 	local xy = ns.Coords.Text()
 	W.coords:SetShown(xy and true or false)
 	if xy then W.coords:SetText(ns.L("You  ") .. xy) end
+end)
+ns.On("FONTS_READY", function()
+	if not Hub.Shown() then return end
+	Hub.Layout(Hub.Size())
+	Hub.Refresh()
 end)
 ns.On("SETTING_CHANGED", function(path)
 	if (path == "hub.width" or path == "hub.height") and W.frame and not (W.grip and W.grip.pwState.held) then

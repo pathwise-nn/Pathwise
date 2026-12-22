@@ -17,6 +17,7 @@ local LOUD = { soon = true, phase = true, pull = true } -- the game's own say th
 
 local frame, text, untilAt
 
+T.NeedFont(T.TYPE.title[1], 26, "OUTLINE") -- the first warning comes in a fight: its font must be there
 local function build()
 	if frame then return end
 	frame = CreateFrame("Frame", "PathwiseEncounters_Warning", UIParent)

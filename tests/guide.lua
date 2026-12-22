@@ -2158,7 +2158,7 @@ end)
 
 -- The stub cannot load fonts, so a label the game drew blank is stood in for
 -- by emptying its text: the point is that Pathwise sets it again.
-test("guide buttons: Back, Skip and Next draw their labels again on a redraw and on entering the world", function()
+test("guide buttons: Back, Skip and Next draw their labels again on a redraw, and once their font is in", function()
 	local stub, ns = fixture()
 	ns.Guide.Refresh()
 	local buttons = {}
@@ -2178,8 +2178,8 @@ test("guide buttons: Back, Skip and Next draw their labels again on a redraw and
 		ok(buttons[label].w >= 64, label .. ": its width too")
 	end
 	buttons.Next.pwText.text = ""
-	stub.fire("PLAYER_ENTERING_WORLD", true, false)
-	eq(buttons.Next.pwText.text, "Next", "and on entering the world")
+	ns.Fire("FONTS_READY")
+	eq(buttons.Next.pwText.text, "Next", "and when its font came late")
 end)
 
 test("guide grip: muted at rest, brighter under the cursor, the accent while held", function()

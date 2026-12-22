@@ -437,7 +437,7 @@ end
 -- A text in a type role at a size of its own (the hub's big titles).
 function T.TextAt(parent, weight, size, color)
 	local fs = ns.HookText(parent:CreateFontString(nil, "OVERLAY"))
-	if not fs:SetFont(T.FONTS[weight] or T.FONTS.regular, size, "") then fs:SetFont("Fonts\\FRIZQT__.TTF", size, "") end
+	T.SetFont(fs, T.FONTS[weight] or T.FONTS.regular, size)
 	local c = T.Color(color or "text")
 	fs:SetTextColor(c[1], c[2], c[3], c[4])
 	fs:SetJustifyH("LEFT")
@@ -632,10 +632,7 @@ end
 
 function T.Font(fs, role)
 	local r = T.TYPE[role] or T.TYPE.body
-	if not fs:SetFont(T.FONTS[r[1]], r[2], "") then
-		-- The font file failed to load: fall back to the game's own.
-		fs:SetFont("Fonts\\FRIZQT__.TTF", r[2], "")
-	end
+	T.SetFont(fs, T.FONTS[r[1]], r[2]) -- FontLoad.lua: sees to it that it draws
 end
 
 -- A soft 1 px shadow for text drawn straight on the game world (the arrow),
@@ -651,8 +648,6 @@ function T.TextColor(fs, name)
 	fs:SetTextColor(c[1], c[2], c[3], c[4])
 end
 
--- Every text button, to draw its label again (T.Relabel).
-local labelled = setmetatable({}, { __mode = "k" })
 
 -- A low-profile text button: dark surface, 1 px outline.
 -- kind "default" (Back) or "accent" (Next).
@@ -667,7 +662,6 @@ function T.Button(parent, label, kind, onClick)
 	text:SetText(label)
 	b.pwText = text
 	b.pwLabel = label
-	labelled[b] = true
 	local function paint(hover)
 		for _, t in ipairs(edges) do
 			if accent then setColor(t, hover and "accentHover" or "accent", hover and 1 or 0.4)
@@ -680,7 +674,7 @@ function T.Button(parent, label, kind, onClick)
 	b:SetScript("OnEnter", function() paint(true) end)
 	b:SetScript("OnLeave", function() paint(false) end)
 	if onClick then b:SetScript("OnClick", onClick) end
-	b:SetWidth(math.max(64, (text:GetStringWidth() or 30) + 28))
+	T.FitText(b, text, 28, 64)
 	return b
 end
 
@@ -696,7 +690,6 @@ function T.RoundButton(parent, label, kind, onClick, height)
 	text:SetPoint("CENTER")
 	text:SetText(label)
 	b.pwText, b.pwLabel, b.pwKind = text, label, kind
-	labelled[b] = true
 	local function paint(hover)
 		if kind == "primary" then
 			T.PaintRound(b, hover and "accentHover" or "accent", hover and "accentHover" or "accent")
@@ -715,25 +708,19 @@ function T.RoundButton(parent, label, kind, onClick, height)
 	b:SetScript("OnEnter", function() paint(true) end)
 	b:SetScript("OnLeave", function() paint(false) end)
 	if onClick then b:SetScript("OnClick", onClick) end
-	b:SetWidth(math.max(64, (text:GetStringWidth() or 30) + 32))
+	T.FitText(b, text, 32, 64)
 	return b
 end
 
--- A label set while the game is still loading our font file can draw blank
--- until a /reload (seen on the guide's Back, Skip and Next after a fresh
--- start). Setting the font and text again once it has loaded draws it.
+-- A button's label again, and its width with it.
 function T.Relabel(b)
 	local text, label = b.pwText, b.pwLabel
 	if not text or not label then return end
 	T.Font(text, "button")
 	text:SetText("")
 	text:SetText(label)
-	b:SetWidth(math.max(64, (text:GetStringWidth() or 30) + 28))
+	T.FitText(b, text, 28, 64)
 end
-
-ns.RegisterEvent("PLAYER_ENTERING_WORLD", function()
-	for b in pairs(labelled) do T.Relabel(b) end
-end)
 
 -- A small icon-only button: a white glyph texture (Media/glyph-<name>.tga,
 -- drawn by tools/media.js) tinted secondary, primary on hover. `tip` is its
@@ -1041,7 +1028,7 @@ function T.NumberBox(parent, width, onCommit)
 	e:SetMaxLetters(5)
 	e:SetJustifyH("RIGHT")
 	e:SetTextInsets(6, 6, 0, 0)
-	if not e:SetFont(T.FONTS.regular, 12, "") then e:SetFont("Fonts\\FRIZQT__.TTF", 12, "") end
+	T.SetFont(e, T.FONTS.regular, 12)
 	local tc = T.Color("text")
 	e:SetTextColor(tc[1], tc[2], tc[3])
 	T.Panel(e, "bg2")

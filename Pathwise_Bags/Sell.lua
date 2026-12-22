@@ -92,6 +92,7 @@ local function refresh()
 	button:SetShown(merchantOpen)
 end
 Sell.Refresh = refresh
+ns.On("FONTS_READY", refresh)
 
 local function ensureButton()
 	if button or not MerchantFrame then return end

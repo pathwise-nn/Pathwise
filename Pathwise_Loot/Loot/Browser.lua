@@ -127,7 +127,7 @@ local function segment(parent, label, onClick)
 	b.pwText:SetJustifyV("MIDDLE")
 	b.pwText:SetText(label)
 	b:SetHeight(24)
-	b:SetWidth((b.pwText:GetStringWidth() or 40) + 18)
+	T.FitText(b, b.pwText, 18)
 	b:SetScript("OnClick", onClick)
 	function b:SetOn(on)
 		self.pwOn = on
@@ -1096,6 +1096,7 @@ local function refresh() if W.frame and W.frame:IsShown() then draw() end end
 ns.On("LOOT_SEEN", refresh)
 ns.On("ITEMS_CHANGED", refresh)
 ns.On("WISHLIST_CHANGED", refresh)
+ns.On("FONTS_READY", refresh)
 ns.On("SETTING_CHANGED", function(path)
 	-- Back to the defaults, or another profile: its size too.
 	if W.frame and (path == "*" or path == "loot.*" or path == "profile.shared") then W.frame:SetSize(saved()) end

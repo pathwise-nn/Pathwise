@@ -1046,6 +1046,8 @@ ns.On("SETTING_CHANGED", function(path)
 	if path == "*" or path == "config.*" or path == "profile.shared" then frame:SetSize(C.Size()) end
 	if frame:IsShown() then C.Render() end
 end)
+-- A font came late: the page is laid out again with its real sizes.
+ns.On("FONTS_READY", function() if frame and frame:IsShown() then C.Render() end end)
 ns.On("MOVE_MODE", function(on)
 	if frame and frame.pwMove then
 		frame.pwMove.pwText:SetText(on and "Done moving" or "Move everything")

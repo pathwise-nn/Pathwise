@@ -775,7 +775,7 @@ local function copyBox(parent, x, y, w, lines, value)
 		e:SetAutoFocus(false)
 		e:SetPoint("TOPLEFT")
 		sf:SetScrollChild(e)
-		if not e:SetFont(T.FONTS.regular, 11, "") then e:SetFont("Fonts\\FRIZQT__.TTF", 11, "") end
+		T.SetFont(e, T.FONTS.regular, 11)
 		e:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
 		e:SetScript("OnMouseUp", function(self) self:SetFocus() self:HighlightText() end)
 		e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
@@ -972,3 +972,4 @@ S.On("SETTING_CHANGED", function(path)
 	if Win.Shown() and type(path) == "string" and (path == "*" or path:find("^look") or path:find("^colors")) then draw() end
 end)
 S.On("ACCENT_CHANGED", function() if Win.Shown() then draw() end end)
+ns.On("FONTS_READY", function() if Win.Shown() then draw() end end)
