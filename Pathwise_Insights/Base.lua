@@ -157,9 +157,10 @@ ns.Look = L
 L.TYPE = setmetatable({ quest = { "semibold", 16, "text" }, number = { "semibold", 17, "text" } }, { __index = T.TYPE })
 
 -- A text at a size of its own.
+for _, size in ipairs({ 16, 17, 20 }) do T.NeedFont("semibold", size) end
 function L.TextAt(parent, weight, size, color)
 	local fs = parent:CreateFontString(nil, "OVERLAY")
-	if not fs:SetFont(T.FONTS[weight] or T.FONTS.regular, size, "") then fs:SetFont("Fonts\\FRIZQT__.TTF", size, "") end
+	T.SetFont(fs, T.FONTS[weight] or T.FONTS.regular, size)
 	T.TextColor(fs, color or "text")
 	fs:SetJustifyH("LEFT")
 	fs:SetJustifyV("TOP")

@@ -715,5 +715,6 @@ end
 S.RegisterEvent("PLAYER_REGEN_ENABLED", function() if W.pending then W.pending = false refreshSoon() end end)
 S.On("BAGS_CHANGED", refreshSoon)
 S.On("GEAR_UPDATED", refreshSoon)
+ns.On("FONTS_READY", refreshSoon)
 S.On("SETTING_CHANGED", function(path) if type(path) == "string" and path:find("^bags%.") then refreshSoon() end end)
 S.RegisterEvent("MERCHANT_SHOW", function() if S.Get("bags.window") and S.Get("bags.openAtMerchant") ~= false then W.Show() end end)

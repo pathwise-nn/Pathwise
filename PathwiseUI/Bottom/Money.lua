@@ -182,6 +182,9 @@ function Money.Tooltip(owner)
 	GameTooltip:Show()
 end
 
+-- Its font came late: as wide as the amount really is.
+ns.On("FONTS_READY", function() Money.Update(true) end)
+
 -- New amount: count to it and flash green (more) or red (less).
 function Money.Update(instant)
 	if not frame then return end

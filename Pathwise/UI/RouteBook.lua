@@ -571,3 +571,4 @@ function Book.Shown() return W.frame ~= nil and W.frame:IsShown() end
 function Panels.OpenRouteBook(chapter) Book.Open(chapter) end
 
 ns.On("GUIDE_UPDATED", function() if Book.Shown() then draw() end end)
+ns.On("FONTS_READY", function() if Book.Shown() then draw() end end)

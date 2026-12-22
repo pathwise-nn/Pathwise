@@ -45,6 +45,12 @@ your `Interface\AddOns` folder first); `/reload` in game picks up changes.
 
 Do not edit generated files by hand: change their generator and rebuild.
 
+Fonts: make texts with the theme (`T.Text`), or set one with `T.SetFont`,
+never `:SetFont` itself. The game draws nothing in a font it has not loaded
+yet; `PathwiseUI/FontLoad.lua` looks after that for every text it knows of.
+A size that is not a type role's is named with `T.NeedFont`, so it loads at
+login. `npm run test:fonts` checks both.
+
 ## Fixing a route
 
 1. In game, open the step and use **Report this step** (the flag): paste the

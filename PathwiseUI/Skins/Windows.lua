@@ -83,7 +83,7 @@ function Win.Paint(f)
 	local title = type(f.TitleContainer) == "table" and f.TitleContainer.TitleText or f.TitleText
 	if type(title) == "table" and title.GetFont then
 		local _, size = title:GetFont()
-		pcall(title.SetFont, title, T.FONTS.semibold, size or 13, "")
+		T.SetFont(title, T.FONTS.semibold, size or 13, "", true)
 	end
 end
 

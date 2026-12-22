@@ -198,10 +198,11 @@ local function savePoint(f)
 	ns.Set("xpbar.point", { p, math.floor(x + 0.5), math.floor(y + 0.5), rel ~= p and rel or nil })
 end
 
+for _, size in ipairs({ 11, 12, 13 }) do T.NeedFont("semibold", size, "OUTLINE") end
 -- Bold, outlined, shadowed: readable over any part of the world.
 local function bold(parent, size, justify)
 	local fs = ns.HookText(parent:CreateFontString(nil, "OVERLAY"))
-	if not fs:SetFont(T.FONTS.semibold, size, "OUTLINE") then fs:SetFont("Fonts\\FRIZQT__.TTF", size, "OUTLINE") end
+	T.SetFont(fs, T.FONTS.semibold, size, "OUTLINE")
 	fs:SetTextColor(1, 1, 1, 1)
 	if fs.SetShadowColor then fs:SetShadowColor(0, 0, 0, 1) fs:SetShadowOffset(1, -1) end
 	fs:SetJustifyH(justify or "CENTER")

@@ -172,10 +172,12 @@ end
 -- A font string that translates its text. Every one is hooked: the language
 -- is chosen after most of them are made.
 local hooked = setmetatable({}, { __mode = "k" })
+ns.plainSetText = setmetatable({}, { __mode = "k" }) -- the same without translating (Theme/FontLoad.lua)
 function ns.HookText(fs)
 	if not fs or hooked[fs] then return fs end
 	hooked[fs] = true
 	local set = fs.SetText
+	ns.plainSetText[fs] = set
 	fs.SetText = function(self, text, ...) return set(self, ns.L(text), ...) end
 	return fs
 end

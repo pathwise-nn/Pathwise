@@ -1121,6 +1121,7 @@ function Book.Close()
 end
 
 function Book.Shown() return W.frame ~= nil and W.frame:IsShown() end
+ns.On("FONTS_READY", function() if Book.Shown() then draw() end end)
 
 -- The names the rest of the addon calls.
 function Panels.OpenRecipeBook(key) Book.Open(key) end

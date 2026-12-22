@@ -393,6 +393,7 @@ local function refreshIfShown() if Card.Shown() then Card.Refresh() end end
 ns.On("READY", Card.Show)
 ns.On("HUB_TOGGLED", Card.Show)
 ns.On("GUIDE_VIEW", refreshIfShown)
+ns.On("FONTS_READY", refreshIfShown)
 ns.On("TRACKER_UPDATED", refreshIfShown)
 -- Your coordinates change often: only their text, unless they come or go.
 ns.On("PLAYER_COORDS", function()

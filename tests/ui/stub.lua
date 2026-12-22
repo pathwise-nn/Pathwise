@@ -42,6 +42,13 @@ function Widget:Show() self.shown = true end
 function Widget:Hide() self.shown = false end
 function Widget:SetShown(on) self.shown = on and true or false end
 function Widget:IsShown() return self.shown end
+-- On screen: shown, and everything it is on too.
+function Widget:IsVisible()
+	local f = self
+	while f do if not f.shown then return false end f = rawget(f, "parent") end
+	return true
+end
+function Widget:IsObjectType(k) return self.kind == k end
 function Widget:SetWidth(w) self.w = w end
 function Widget:SetHeight(h) self.h = h end
 function Widget:SetSize(w, h) self.w, self.h = w, h end

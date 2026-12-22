@@ -127,7 +127,7 @@ function Tray.Dress(b, glyph)
 			icon:SetPoint("TOPLEFT", 1, -1)
 			icon:SetPoint("BOTTOMRIGHT", -1, 1)
 		end
-		if type(b.Count) == "table" and b.Count.SetFont then pcall(b.Count.SetFont, b.Count, T.FONTS.semibold, 11, "OUTLINE") end
+		if type(b.Count) == "table" and b.Count.SetFont then T.SetFont(b.Count, T.FONTS.semibold, 11, "OUTLINE", true) end
 		-- The game re-sets its art on some state changes: faded again after.
 		if hooksecurefunc then
 			for _, m in ipairs({ "SetNormalAtlas", "SetPushedAtlas", "SetDisabledAtlas", "SetNormalTexture", "SetPushedTexture" }) do

@@ -36,6 +36,13 @@ function Widget:Show() self.shown = true end
 function Widget:Hide() self.shown = false end
 function Widget:SetShown(on) self.shown = on and true or false end
 function Widget:IsShown() return self.shown end
+-- On screen: shown, and everything it is on too.
+function Widget:IsVisible()
+	local f = self
+	while f do if not f.shown then return false end f = rawget(f, "parent") end
+	return true
+end
+function Widget:IsObjectType(k) return self.kind == k end
 -- Secure attributes (the quest item button): kept, read back.
 function Widget:SetAttribute(k, v) local a = rawget(self, "attrs") or {} rawset(self, "attrs", a) a[k] = v end
 function Widget:GetAttribute(k) local a = rawget(self, "attrs") return a and a[k] end

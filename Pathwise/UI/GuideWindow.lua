@@ -330,7 +330,7 @@ local function build()
 		tab.text = T.Text(tab, "button", i == 1 and "text" or "text2")
 		tab.text:SetPoint("CENTER", 0, 1)
 		tab.text:SetText(spec[1])
-		tab:SetWidth((tab.text:GetStringWidth() or 40) + 16)
+		T.FitText(tab, tab.text, 16)
 		tab.line = tab:CreateTexture(nil, "ARTWORK")
 		tab.line:SetHeight(2)
 		tab.line:SetPoint("BOTTOMLEFT", 6, 0)
@@ -650,8 +650,6 @@ local function layoutFull()
 	W.skip:SetShown(has)
 	W.next:SetShown(has)
 	W.report:SetShown(has)
-	-- Their labels are drawn again with the step text, so a label lost while
-	-- the font was loading comes back on the next redraw (T.Relabel).
 	if has then for _, b in ipairs({ W.back, W.skip, W.next }) do T.Relabel(b) end end
 
 	if not has then
@@ -944,6 +942,7 @@ ns.On("SETTING_CHANGED", function(path)
 		Guide.Refresh()
 	end
 end)
+ns.On("FONTS_READY", function() if W.frame and W.frame:IsShown() then Guide.Refresh() end end)
 ns.On("READY", function() if ns.Get("guide.shown") then Guide.Show(true) end end)
 ns.On("HUB_TOGGLED", function() Guide.Show(ns.Get("guide.shown")) end)
 ns.On("TRACKER_UPDATED", function() if W.frame and W.frame:IsShown() then Guide.Refresh() end end)
