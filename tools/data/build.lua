@@ -619,7 +619,7 @@ end
 -- Herb and ore nodes, for the gathering guides: every spawn (no cap), by
 -- the skill each needs. Positions: QuestieDB's objects by name. Skill: the
 -- node's lock in Forever's own client table Lock (wago.tools, build
--- 1.60.1.70790, unchanged for these locks in 1.60.1.71427; Herbalism is
+-- 1.60.1.70790, unchanged for these locks in 1.60.1.71542; Herbalism is
 -- skill index 2, Mining 3), each node joined to
 -- its lock through cmangos classic-db's gameobject_template.data0 (GPL-3.0).
 -- Only these facts are taken, not either source's rows. Forever's new
@@ -733,6 +733,10 @@ do
 	local source = readFile("support/Forever/Zones/dungeons.lua")
 	-- Instances that share a name are one instance (Dire Maul's wings): their
 	-- areas, entrances and quests together, under the lowest area id.
+	-- The Burning Crusade's Hyjal Summit (3606, by the Caverns of Time) is not
+	-- in Forever, whose own raid of that name is 16597.
+	assert(list[16597], "QuestieDB no longer lists Forever's Hyjal Summit (16597)")
+	list[3606] = nil
 	local byName = {}
 	for areaId, d in pairs(list) do
 		local g = byName[d[1]]
@@ -769,6 +773,10 @@ do
 			for _, alt in ipairs(QUEST_AREAS[area] or {}) do g.questAreas[alt] = true end
 		end
 	end
+	-- Forever's raids of 9 December 2026 (Hyjal Summit, The Barrow Deeps): the
+	-- data has their entrances and monsters, but not the monsters' levels. They
+	-- are level-60 raids (Blizzard: "World of Warcraft: Forever Raids Now Live!").
+	local NEW_RAIDS = { [16597] = true, [16871] = true }
 	for _, g in pairs(byName) do
 		local levels, hostile, bosses, friendlyA, friendlyH = {}, 0, 0, 0, 0
 		for _, n in pairs(db.Npc) do
@@ -805,7 +813,9 @@ do
 		-- are left out.
 		local friendly = math.max(friendlyA, friendlyH)
 		local lo, hi, from
-		if hostile >= 8 and #levels >= 4 and friendly < hostile then
+		if NEW_RAIDS[g.id] and hostile > 0 then
+			lo, hi, from = 60, 60, "bosses"
+		elseif hostile >= 8 and #levels >= 4 and friendly < hostile then
 			table.sort(levels)
 			lo, hi, from = pct(levels, 0.1), pct(levels, 0.9), "monsters"
 		elseif g.id >= 16000 and #qlevels >= 2 then
@@ -848,7 +858,10 @@ end
 -- tools/data/loot.lua (Pathwise Loot) reads the corrected data from here:
 -- with PATHWISE_DATA_ONLY set, nothing is written.
 if PATHWISE_DATA_ONLY then
-	return { db = db, npcKeys = NK, itemKeys = IK, dungeons = dungeons, dungeonOfArea = dungeonOfArea }
+	-- Instance map id -> area id (the client names no area for its newest raids).
+	run("support/Forever/Zones/instanceIdToAreaId.lua", env({ QuestieLoader = Loader }))
+	return { db = db, npcKeys = NK, itemKeys = IK, dungeons = dungeons, dungeonOfArea = dungeonOfArea,
+		areaOfInstance = modules.ZoneDB.instanceIdToAreaId or {} }
 end
 
 ---------------------------------------------------------------------------

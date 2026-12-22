@@ -225,7 +225,8 @@ function L.Item(id, quiet)
 	if not c and not quiet then ask(id) end
 	local it = {
 		id = id,
-		name = (c and c.name) or (row and row[1]) or ("Item " .. id),
+		-- (a few new items have no name in the data: "" there)
+		name = (c and c.name) or (row and row[1] ~= "" and row[1]) or ("Item " .. id),
 		quality = (c and c.quality) or (row and row[2] ~= 0 and row[2]) or nil,
 		itemLevel = (c and c.itemLevel) or (row and row[3]) or nil,
 		level = (c and c.level) or (row and row[4]) or nil,

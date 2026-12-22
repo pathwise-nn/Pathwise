@@ -1,5 +1,5 @@
 # Event names of the WoW Forever client (LiteralName in Blizzard_APIDocumentationGenerated,
-# Gethe/wow-ui-source, forever branch 28a0b34, 2026-12-17). tests/stub.lua rejects any other.
+# Gethe/wow-ui-source, forever branch d3c9f5a, 2026-12-18). tests/stub.lua rejects any other.
 ACCOUNT_CHARACTER_CURRENCY_DATA_RECEIVED
 ACCOUNT_CVARS_LOADED
 ACCOUNT_MONEY

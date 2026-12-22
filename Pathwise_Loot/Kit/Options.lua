@@ -495,8 +495,9 @@ function makers.capture()
 		end)
 		k:SetScript("OnHide", stop)
 		function k:Listen()
+			-- Keys it hears go no further by default (UI.xsd, propagateKeyboardInput);
+			-- SetPropagateKeyboardInput is blocked for addons in a fight.
 			self:EnableKeyboard(true)
-			if self.SetPropagateKeyboardInput then pcall(self.SetPropagateKeyboardInput, self, false) end
 			if self.EnableMouseWheel then self:EnableMouseWheel(true) end
 		end
 		return k

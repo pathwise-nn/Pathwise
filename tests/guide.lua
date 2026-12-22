@@ -376,6 +376,20 @@ test("route fixes: a fix that no longer finds its goal stops the build", functio
 	ok(not okay and tostring(err):find("nothing to drop"), "stale fix: " .. tostring(err))
 end)
 
+test("route fixes: a reagent count and a total", function()
+	package.path = "tools/port/?.lua;" .. package.path
+	local Fix = require("fixes")
+	local saved = Fix.FIXES["test/route"]
+	local function route() return { id = "test/route", steps = { { { "have", 5, 20 } }, { { "craft", 9, reagents = { { 5, 4, "Bar" } } } } } } end
+	Fix.FIXES["test/route"] = { { why = "test", reagent = { "craft", 9 }, item = 5, count = 3 }, { why = "test", total = { "have", 5 }, count = 15 } }
+	local r = Fix.apply(route())
+	eq(r.steps[2][1].reagents[1][2], 3) eq(r.steps[1][1][3], 15)
+	Fix.FIXES["test/route"] = { { why = "test", reagent = { "craft", 9 }, item = 6, count = 3 } }
+	local okay, err = pcall(Fix.apply, route())
+	Fix.FIXES["test/route"] = saved
+	ok(not okay and tostring(err):find("no reagent 6"), "stale fix: " .. tostring(err))
+end)
+
 test("routes: every next route exists, and coordinates are on the map", function()
 	local _, ns = fresh()
 	local routes = ns.Engine.routes
@@ -2306,6 +2320,43 @@ test("from your quest log: objectives under way are listed by their place; skipp
 	eq(near[1].verb, "complete")
 	ns.Engine.SkipQuest(364)
 	eq(#ns.Guide.View().nearby, 0, "skipped: not listed")
+end)
+
+test("dungeons: Hyjal Summit and The Barrow Deeps are level-60 raids with their Forever entrances", function()
+	local _, ns = fresh()
+	local Dg = ns.Dungeons
+	for id, name in pairs({ [16597] = "Hyjal Summit", [16871] = "The Barrow Deeps" }) do
+		local d = Dg.Get(id)
+		ok(d and d.name == name, name .. " is listed")
+		ok(d.raid, name .. ": a raid")
+		eq(d.low, 60) eq(d.high, 60)
+		local hyjal = false
+		for _, e in ipairs(d.entrances) do
+			if e[1] == 2482 then hyjal = true end
+			ok(e[1] ~= 1446, name .. ": not the Caverns of Time (Burning Crusade's Hyjal Summit)")
+		end
+		ok(hyjal, name .. ": an entrance on Mount Hyjal")
+	end
+	ok(not Dg.Get(3606), "Burning Crusade's Hyjal Summit is not in Forever")
+end)
+
+-- The client's SpellReagents (build 1.60.1.71542); tools/port/fixes.lua.
+test("route fixes: Sentinel's Sabatons take 12 Thorium Bars, and the shopping list counts them so", function()
+	local _, ns = fresh()
+	local each, crafts, total = {}, {}, nil
+	for _, step in ipairs(ns.Engine.routes["forever/professions/blacksmithing"].steps) do
+		for _, g in ipairs(step) do
+			if g[1] == "have" and g[2] == 12359 then total = g[3] end
+			for _, r in ipairs(g[1] == "craft" and g.reagents or {}) do
+				if r[1] == 12359 then each[g[2]] = r[2] end
+				if r[1] == 7966 or r[1] == 12644 then crafts[g[2]] = r[2] end
+			end
+			if g[1] == "craft" and g.count then crafts[g.item] = g.count end
+		end
+	end
+	eq(each[1252311], 12, "Sentinel's Sabatons")
+	-- 78 grinding stones at 3 a pair, 306 at 6 an axe.
+	eq(total, crafts[7966] / crafts[1252311] * each[1252311] + crafts[12644] / crafts[16971] * each[16971], "bars in all")
 end)
 
 -- Onyxia's Lair (open on Forever since 9 December 2026): QuestieDB has only

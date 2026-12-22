@@ -139,6 +139,10 @@ C.CATEGORIES = {
 			rows[#rows + 1] = { "action", "Don't make one", "Cancel", function() C.capturing = nil end }
 		else
 			rows[#rows + 1] = { "action", "New keybind", "Create a keybind", function()
+				if InCombatLockdown and InCombatLockdown() then
+					C.bindNote = "You're in a fight: make it once the fight ends."
+					return
+				end
 				C.capturing, C.newBind, C.bindNote = true, nil, nil
 			end, C.bindNote or "Press the mouse button or key you want, then give it a spell.", "accent" }
 		end
