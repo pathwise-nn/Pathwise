@@ -6,6 +6,8 @@ that version's section.
 
 ## Unreleased
 
+## 0.3.33 (2026-12-22)
+
 Brought up to date with Forever's live client (1.60.1.71542) and QuestieDB's
 newest data (22 December). Not checked in game.
 
