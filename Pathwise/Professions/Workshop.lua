@@ -293,14 +293,14 @@ function WS.List(line, opts)
 end
 
 -- How many the bags (and bank) can make now.
--- Is there a known way to learn it? Classic's own trainer recipes count;
--- Forever's newer ones only when the guides use them, a trainer you opened
+-- Is there a known way to learn it? Classic's own recipes count (a world
+-- drop has no source in the data); Forever's newer ones only when the guides use them, a trainer you opened
 -- teaches them, or the data has where the recipe item comes from. The
 -- client's tables also hold recipes no player has found.
 function WS.Confirmed(r)
 	if WS.Known(r.id) == true or #WS.Who(r.id) > 0 or WS.Taught(r) then return true end
-	if #r.teach > 0 then return #ns.RecipeBook.Sources(r) > 0 end
-	return r.id < 400000 and not flagged.special[r.id]
+	if r.id < 400000 then return not flagged.special[r.id] end
+	return #ns.RecipeBook.Sources(r) > 0
 end
 
 function WS.CanMake(r)
