@@ -6,6 +6,8 @@ that version's section.
 
 ## Unreleased
 
+## 0.3.35 (2026-12-23)
+
 Brought up to date with Forever's live client (1.60.1.71619). Not checked in
 game.
 
