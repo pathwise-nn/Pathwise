@@ -236,11 +236,16 @@ local function cached(id)
 	return Client.Info("item:" .. id) ~= nil
 end
 
+-- Asks once. -> still on its way? (After a while it is not: the server has
+-- nothing on some items, and "Loading" would never end.)
+local PATIENCE = 60 -- seconds
 local function request(id)
-	if requested[id] then return end
-	requested[id] = true
+	local now = GetTime and GetTime() or 0
+	if requested[id] then return now - requested[id] < PATIENCE end
+	requested[id] = now
 	local I = C_Item
 	if I and I.RequestLoadItemDataByID then pcall(I.RequestLoadItemDataByID, id) end
+	return true
 end
 
 local function have(id)
@@ -299,8 +304,7 @@ function Best.ListFor(maxLevel)
 			local src = sources(g, p)
 			if #src > 0 then
 				if not cached(id) then
-					request(id)
-					pending = pending + 1
+					if request(id) then pending = pending + 1 end
 				else
 					local link = "item:" .. id
 					local equipLoc, _, _, minLevel, quality, name = Client.Info(link)
@@ -366,7 +370,7 @@ function Best.ListFor(maxLevel)
 			out[#out + 1] = {
 				slot = slot, slotName = (slot == 16 and e.equipLoc == "INVTYPE_2HWEAPON") and "Two-hand" or Gear.SLOT_NAMES[slot],
 				id = e.id, link = e.link, name = e.name, quality = e.quality, score = e.score, minLevel = e.minLevel,
-				source = e.source, sources = e.sources, wearing = wornId == e.id, have = e.have or wornId == e.id,
+				source = e.source, sources = e.sources, wearing = wornId == e.id, have = e.have or wornId == e.id, equipLoc = e.equipLoc,
 				pct = worn > 0 and ((e.score - worn) / worn * 100) or nil,
 			}
 		end

@@ -49,7 +49,8 @@ local readable = H.Readable
 
 -- The spell that removes each debuff type, by class: the first one you know.
 -- The names are the click presets' (Clicks.lua, same caveats: a name the
--- game doesn't know is skipped).
+-- game doesn't know is skipped). What each one removes is what the live
+-- client's tables say it dispels (SpellEffect, 1.60.1.71619).
 H.CLEANSE = {
 	PRIEST = { Magic = { "Dispel Magic" }, Disease = { "Abolish Disease", "Cure Disease" } },
 	DRUID = { Curse = { "Remove Curse" }, Poison = { "Abolish Poison", "Cure Poison" } },

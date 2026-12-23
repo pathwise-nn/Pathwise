@@ -40,6 +40,7 @@ C.CATEGORIES = {
 			{ "toggle", "Keep the drops you see", "loot.learn", "Loot from a boss you kill (its corpse, the group's loot rolls, what you receive) is added to that boss, on every character." },
 			{ "toggle", "Drops from, on item tooltips", "loot.tooltip", "Which boss drops an item, on the game's item tooltips." },
 			{ "toggle", "Upgrade marks from Pathwise Gear", "loot.gear", L.HasGear() and "Items Pathwise Gear says are an upgrade for your spec show by how much." or "Needs Pathwise Gear; without it, nothing shows." },
+			{ "toggle", "Tell me when I want an item up for a roll", "loot.rolls", "A line in chat when an upgrade for you, or an item on your wishlist, is up for a roll. It never rolls for you." },
 
 			{ "heading", "Your drops" },
 			report and { "copy", "Send the drops Pathwise lacks", report,

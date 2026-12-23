@@ -11,6 +11,12 @@ Blizzard's Forever UI source and the tests' client stub only.
 
 ## What it does
 
+- **For you** (All instances > For you, `/pwloot worth`): the dungeons and
+  raids around your level, by what a full run is worth to you: Pathwise
+  Gear's upgrades for your spec, and your wishlist. It counts as if each boss
+  dropped one of its items, each as likely as the next, since nobody has drop
+  chances for Forever. Without Pathwise Gear the wishlist alone ranks them.
+- **A line in chat** when an item you want is up for a roll. It never rolls.
 - **The loot browser**, laid out like Pathwise's recipe book: a tab per boss
   along the top (its portrait, else the icon of its best gear; hover for its
   name), the boss's
@@ -56,6 +62,7 @@ builds the file). Nothing in it is typed in by hand.
 | Fact | Source |
 |---|---|
 | Instances, bosses, encounter ids | Forever's client tables `Map`, `Difficulty`, `DungeonEncounter` (wago.tools, product `wowf`). The client keeps a row per version of some bosses (the dungeon's, twice in places, and a 10- or 20-player raid's); rows of one instance with one name or monster are one boss, and `SAME` maps the others to it. A fight with one row and two bosses who drop loot gets both (`PARTNERS` in the generator: Mograine and Whitemane) |
+| A dungeon's levels | The game's own, from its Group Finder (`GroupFinderActivity`, through `data/client.lua`) |
 | Which monster a boss is | QuestieDB's Forever NPCs: the boss's name inside the instance; a longer or shorter form of it inside the instance ("Kirtonos" / "Kirtonos the Herald"); the only NPC of that name, when it has no spawn; or the creature the client's achievements count for the fight (`Criteria`, `CriteriaTree`) |
 | What a boss drops | QuestieDB's Forever items (`npcDrops`), corrected as `tools/data/build.lua` corrects them; items dropping from more than 12 monsters (world and trash drops) are left out. Plus drops players saw in game and sent in (`/pwloot export`), checked by hand and kept in `tools/data/reported-drops.lua` with who saw them and when |
 | A boss's portrait | The client's Encounter Journal art (`Interface/EncounterJournal/UI-EJ-BOSS-<name>`), by the boss's exact name in the game's file list (wago.tools' file search). That list covers every WoW client, so whether Forever ships each file is **unverified**: the tab asks the game (`SetTexture` says whether it loaded) and shows the boss's best item when not. 200 of the 368 bosses have one |

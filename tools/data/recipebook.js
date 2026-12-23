@@ -5,7 +5,7 @@
 // and filled in from them. Writes data/recipebook.lua, which
 // tools/data/build.lua joins with QuestieDB (recipe sources, trainers, mobs).
 //
-//   node tools/data/recipebook.js [build]      (default: 1.60.1.71542)
+//   node tools/data/recipebook.js [build]      (default: the build below)
 //
 // Every spell must be a recipe of its profession's skill line
 // (SkillLineAbility), every item and zone must exist (ItemSparse, UiMap);
@@ -16,17 +16,27 @@
 // (ItemEffect TriggerType 6, as tools/data/recipes.js). The JSON holds only
 // the choices: which recipe for which skill range, how many, the rank
 // trainers by name, the zones and mobs for gathering.
+//
+// `all` holds every other recipe of the crafting professions, straight from
+// the same tables, for the workshop (Professions/Workshop.lua): what it
+// needs, what it makes, its colours, and the recipe items that teach it.
+// Left out: spells nobody learns (AcquireMethod 3), spells that use nothing,
+// and Season of Discovery spells no recipe item teaches.
 
 const fs = require('fs');
 const path = require('path');
 const { table } = require('./wago');
 
 const ROOT = path.resolve(__dirname, '..', '..');
-const DEFAULT_BUILD = '1.60.1.71542';
+const DEFAULT_BUILD = '1.60.1.71619';
 const FACTS = path.join(ROOT, 'data', 'professions');
 const OUT = path.join(ROOT, 'data', 'recipebook.lua');
 const ORDER = ['alchemy', 'blacksmithing', 'enchanting', 'engineering', 'leatherworking', 'tailoring',
 	'herbalism', 'mining', 'skinning', 'cooking', 'first-aid', 'fishing'];
+const CRAFTS = new Set([171, 164, 333, 202, 165, 197, 186, 185, 129]);
+const SEASONAL = new Set([17194, 17196, 17202]); // Holiday Spices, Holiday Spirits, Snowball: Winter Veil only
+const SOD_MIN = 400000;
+const FOREVER_MIN = 1000000;
 
 // Checks one profession's facts; returns a list of problems (empty when good).
 function check(book, db) {
@@ -112,9 +122,12 @@ async function main() {
 	for (const a of await table(build, 'SkillLineAbility')) {
 		const id = Number(a.Spell);
 		if (!db.abilities.has(id)) db.abilities.set(id, []);
-		db.abilities.get(id).push({ line: Number(a.SkillLine), yellow: Number(a.TrivialSkillLineRankLow) || 0, grey: Number(a.TrivialSkillLineRankHigh) || 0, min: Number(a.MinSkillLineRank) || 0 });
+		db.abilities.get(id).push({ line: Number(a.SkillLine), yellow: Number(a.TrivialSkillLineRankLow) || 0, grey: Number(a.TrivialSkillLineRankHigh) || 0, min: Number(a.MinSkillLineRank) || 0, method: Number(a.AcquireMethod) });
 	}
-	for (const r of await table(build, 'ItemSparse')) db.items.set(Number(r.ID), { name: r.Display_lang, req: Number(r.RequiredSkillRank) || 0 });
+	for (const r of await table(build, 'ItemSparse')) db.items.set(Number(r.ID), {
+		name: r.Display_lang, req: Number(r.RequiredSkillRank) || 0, ability: Number(r.RequiredAbility) || Number(r.MinReputation) || 0, level: Number(r.ItemLevel) || 0,
+		sell: Number(r.SellPrice) || 0, buy: Math.ceil((Number(r.BuyPrice) || 0) / (Number(r.VendorStackCount) || 1)),
+	});
 	for (const r of await table(build, 'SpellName')) db.spellNames.set(Number(r.ID), r.Name_lang);
 	// Zones (UiMap type 3); a name used twice keeps its lowest id.
 	for (const r of await table(build, 'UiMap')) {
@@ -122,6 +135,20 @@ async function main() {
 		const id = Number(r.ID);
 		if (!db.zones.has(r.Name_lang) || id < db.zones.get(r.Name_lang)) db.zones.set(r.Name_lang, id);
 	}
+	// Disenchanting materials (trade goods, enchanting) have no real vendor
+	// price in the client past Strange Dust: a stand-in from Strange Dust's own
+	// price and the item's level, a greater essence or large shard three times
+	// the lesser. Any other material is taken as worth at least 4 copper a level.
+	const dust = new Set((await table(build, 'Item')).filter((r) => r.ClassID === '7' && r.SubclassID === '12').map((r) => Number(r.ID)));
+	const roughOf = (id) => {
+		const it = db.items.get(id);
+		if (!it) return 0;
+		if (dust.has(id) && it.buy <= 1 && it.level >= 10) {
+			return Math.round(80 * it.level * (/Shard|Crystal/.test(it.name) ? 2 : 1) * (/^(Greater|Large|Nexus)/.test(it.name) ? 3 : 1));
+		}
+		const least = 4 * it.level;
+		return least > Math.max(it.buy, 4 * it.sell) ? least : 0;
+	};
 	const reagents = new Map();
 	for (const r of await table(build, 'SpellReagents')) {
 		const list = [];
@@ -133,11 +160,22 @@ async function main() {
 		reagents.set(Number(r.SpellID), list);
 	}
 	const creates = new Map();
+	const makes = new Map(); // how many a craft makes
 	for (const e of await table(build, 'SpellEffect')) {
 		if (Number(e.DifficultyID) !== 0 || Number(e.Effect) !== 24) continue;
 		const it = Number(e.EffectItemType);
-		if (it > 0 && !creates.has(Number(e.SpellID))) creates.set(Number(e.SpellID), it);
+		if (it > 0 && !creates.has(Number(e.SpellID))) {
+			creates.set(Number(e.SpellID), it);
+			makes.set(Number(e.SpellID), Math.max(1, Math.round(Number(e.EffectBasePointsF)) || 1));
+		}
 	}
+	// Crafts with a cooldown of an hour or more (transmutes, Mooncloth).
+	const slow = new Set();
+	for (const r of await table(build, 'SpellCooldowns')) {
+		if (Math.max(Number(r.RecoveryTime), Number(r.CategoryRecoveryTime)) >= 3500000) slow.add(Number(r.SpellID));
+	}
+	// ... and any that gives no skill.
+	for (const r of await table(build, 'SkillLineAbility')) if (Number(r.NumSkillUps) === 0) slow.add(Number(r.Spell));
 	const effectItems = new Map();
 	for (const r of await table(build, 'ItemXItemEffect')) {
 		const k = Number(r.ItemEffectID);
@@ -212,10 +250,46 @@ async function main() {
 		}
 	}
 
+	// Every other recipe.
+	const all = new Map();
+	for (const [id, rows] of db.abilities) {
+		const a = rows.find((x) => CRAFTS.has(x.line) && x.method !== 3);
+		const rg = reagents.get(id) || [];
+		if (!a || spells.has(id) || !rg.length || !(a.grey > 0) || !db.spellNames.has(id)) continue;
+		const teach = (taughtBy.get(id) || []).filter((it) => db.itemIds.has(it)).sort((x, y) => x - y);
+		if (id >= SOD_MIN && id < FOREVER_MIN && !teach.length) continue;
+		const named = teach.find((it) => db.items.has(it) && db.items.get(it).req > 0);
+		const learn = named ? db.items.get(named).req : (a.min > 1 ? a.min : 0);
+		const made = creates.get(id) || 0;
+		all.set(id, [db.spellNames.get(id), a.line, learn || '', a.yellow, a.grey, made ? (makes.get(id) > 1 ? `${made}:${makes.get(id)}` : made) : '',
+			rg.map((r) => r.join(':')).join(','), teach.join(',')].join('|'));
+		if (made) useItem(made);
+		for (const [it] of rg) useItem(it);
+	}
+
+	// For the workshop's plans: what a vendor pays for an item and asks for one
+	// (ItemSparse), the crafts that wait on a cooldown (or a holiday, or give no skill), the
+	// ones that ask for a specialisation or a reputation, and how many a plan recipe makes when more than one.
+	// Leather made from smaller leather: a craft for a point, never a way to get it.
+	const leather = new Set((await table(build, 'Item')).filter((r) => r.ClassID === '7' && r.SubclassID === '6').map((r) => Number(r.ID)));
+	const inUse = (id) => spells.has(id) || all.has(id);
+	const swaps = [...spells.keys(), ...all.keys()].filter((id) => leather.has(creates.get(id)) && (reagents.get(id) || []).length === 1
+		&& leather.has(reagents.get(id)[0][0])).sort((x, y) => x - y);
+	const prices = [...items.keys()].filter((id) => db.items.has(id) && (db.items.get(id).sell || db.items.get(id).buy)).sort((x, y) => x - y);
+	const materials = new Set([...spells.keys(), ...all.keys()].flatMap((id) => (reagents.get(id) || []).map(([it]) => it)));
+	const rough = [...materials].filter((id) => roughOf(id) > 0).sort((x, y) => x - y);
+	for (const [id, list] of reagents) if (list.some(([it]) => SEASONAL.has(it))) slow.add(id);
+	const waits = [...slow].filter(inUse).sort((x, y) => x - y);
+	const special = [...spells.keys(), ...all.keys()].filter((id) => (taughtBy.get(id) || []).some((it) => db.items.has(it) && db.items.get(it).ability)).sort((x, y) => x - y);
+	const several = [...spells.keys()].filter((id) => makes.get(id) > 1).sort((x, y) => x - y);
+
 	const out = [];
 	out.push(`-- GENERATED by tools/data/recipebook.js from data/professions/*.json and the Forever client's`);
 	out.push(`-- tables (build ${build}, via wago.tools). Do not edit by hand: change the JSON and rerun the tool.`);
 	out.push('-- spells[id] = { name, skillLine, learn (from its recipe item), yellow, grey, itemMade, { {reagent, count}, ... }, { recipe items } }');
+	out.push('-- all[id] = "name|skillLine|learn (empty: a trainer teaches it)|yellow|grey|itemMade[:count]|reagent:count,...|recipe items"');
+	out.push('-- price[item] = "sell:buy" (copper for one: what a vendor pays, what a vendor asks), waits / swaps / special = { spells }, makes[spell] = count');
+	out.push('-- rough[item] = copper: a stand-in price where the client has none worth using');
 	out.push('-- items[id] = name (false: QuestieDB names it), zones[uiMap] = name');
 	out.push(`return { build = ${JSON.stringify(build)},`);
 	out.push('books = {');
@@ -231,14 +305,25 @@ async function main() {
 		out.push(`[${id}]=${lua([s.name, s.line, s.learn, s.yellow, s.grey, s.made, s.reagents, s.teach.length ? s.teach : null])},`);
 	}
 	out.push('},');
+	out.push('all = {');
+	for (const id of [...all.keys()].sort((x, y) => x - y)) out.push(`[${id}]=${JSON.stringify(all.get(id))},`);
+	out.push('},');
 	out.push('items = {');
 	for (const id of [...items.keys()].sort((x, y) => x - y)) out.push(`[${id}]=${items.get(id) == null ? 'false' : JSON.stringify(items.get(id))},`);
 	out.push('},');
+	out.push('price = {');
+	for (const id of prices) out.push(`[${id}]="${db.items.get(id).sell}:${db.items.get(id).buy}",`);
+	out.push('},');
+	out.push(`rough = {${rough.map((id) => `[${id}]=${roughOf(id)}`).join(',')}},`);
+	out.push(`waits = ${lua(waits)},`);
+	out.push(`swaps = ${lua(swaps)},`);
+	out.push(`special = ${lua(special)},`);
+	out.push(`makes = {${several.map((id) => `[${id}]=${makes.get(id)}`).join(',')}},`);
 	out.push('zones = {');
 	for (const id of [...zoneNames.keys()].sort((x, y) => x - y)) out.push(`[${id}]=${JSON.stringify(zoneNames.get(id))},`);
 	out.push('} }');
 	fs.writeFileSync(OUT, out.join('\n') + '\n');
-	console.log(`wrote data/recipebook.lua: ${books.length} professions, ${spells.size} recipes, ${items.size} items (Forever build ${build})`);
+	console.log(`wrote data/recipebook.lua: ${books.length} professions, ${spells.size} recipes in the plans and ${all.size} more, ${items.size} items (Forever build ${build})`);
 }
 
 if (require.main === module) main().catch((e) => { console.error(e.message); process.exit(1); });

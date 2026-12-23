@@ -45,6 +45,7 @@ UI\Hub.lua
 UI\ItemButton.lua
 UI\Panels.lua
 UI\RecipeBook.lua
+UI\Workshop.lua
 UI\RouteBook.lua
 UI\MinimapButton.lua
 UI\XPBar.lua
@@ -58,5 +59,6 @@ Routes\Other.lua
 Professions\Professions.lua
 Professions\Gathering.lua
 Professions\RecipeBook.lua
+Professions\Workshop.lua
 Core\Commands.lua
 Core\Suite.lua

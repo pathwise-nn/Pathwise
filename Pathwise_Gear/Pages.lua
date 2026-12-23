@@ -1,7 +1,7 @@
 -- Pathwise Gear's pages in its own options window (Kit/Options.lua draws
 -- them; the row kinds are listed there): Upgrades (who scores items, the
 -- spec and its stat priority, custom weights, the upgrades in your bags),
--- Hunts (one slot's best, ranked, and what you track), Best in Slot (Level), then the look and profile pages every Pathwise addon
+-- Your gear (the whole character and where to go for it), Hunts (one slot's best, ranked, and what you track), Best in Slot (Level), then the look and profile pages every Pathwise addon
 -- has. /pwgear, the minimap button or Pathwise's suite list opens it.
 
 local ADDON, ns = ...
@@ -129,9 +129,92 @@ local function bestRows()
 	return rows
 end
 
+-- Your gear: the whole character, what you wear against the best you can
+-- get, and where to go for it (Plan.lua).
+local GREEN = { 0x7F / 255, 0xD9 / 255, 0x8F / 255, 1 } -- the loot browser's upgrade green
+local TWO = { [11] = " 1", [12] = " 2", [13] = " 1", [14] = " 2" }
+
+local function slotCard(r)
+	local Best, Hunts = ns.Best, ns.Hunts
+	local name = r.slotName .. (TWO[r.slot] or "")
+	if not r.best or r.state == "best" then
+		if not r.worn then
+			return { "item", nil, { title = r.state == "none" and "Not used" or "Nothing found yet", titleColor = "muted", sub = name, half = true, dim = true } }
+		end
+		return { "item", r.worn.link, { half = true, title = r.worn.name, sub = name .. "  ·  " .. (r.gives and "gives way to the two-hander" or "|cff7FD98Fthe best|r"),
+			onClick = function() Hunts.Show(r.slot) end } }
+	end
+	local e = r.best
+	local tracked = Hunts.IsTracked(e.id)
+	local gain = r.pct and ("+%.0f%%"):format(r.pct) or "empty slot"
+	local bits = { name }
+	if r.state == "have" then bits[2] = "|cff7FD98Fyou have it: put it on|r"
+	else
+		bits[2] = "|cff7FD98F" .. gain .. "|r"
+		if r.state == "later" then bits[3] = ("level %d"):format(e.minLevel or 0) end
+	end
+	local mark -- the diamond: lit when tracked; none for what you have
+	if r.state ~= "have" then mark = tracked and true or false end
+	return { "item", e.link, { half = true, title = e.name, sub = table.concat(bits, "  ·  "), chosen = tracked,
+		dim = r.state == "later", mark = mark,
+		markTip = tracked and "Tracking: click to stop" or "Track it",
+		onMark = function() if tracked then Hunts.Untrack(e.id) else Hunts.Track({ id = e.id, name = e.name, slot = r.slot, source = e.source }) end end,
+		onClick = function(button)
+			if button == "RightButton" then Hunts.Hide(e.id) else Hunts.Show(r.slot) end
+		end } }
+end
+
+local SHOW = 4 -- stops shown before "Show more"
+local allStops = false
+local function planRows()
+	local Plan = ns.Plan
+	local plan = Plan.Build()
+	local level = Gear.Client.Level()
+	local _, weights = Gear.Weights()
+	local rows = { { "heading", "Your gear" } }
+	local pct = math.floor(plan.share * 100 + 0.5)
+	rows[#rows + 1] = { "meter", plan.level == level and ("Of the best you can get at level %d"):format(level) or ("Of the best you can get by level %d"):format(plan.level),
+		plan.share, ("%d%%"):format(pct) }
+	rows[#rows + 1] = { "choice", "Plan for", "gear.planFor", { { "Now", 0 }, { "+5 levels", 5 }, { "Level 60", 60 } },
+		("Scored with your %s weights. Raid gear and crafted gear: as set on Best in Slot."):format(tostring(weights)) }
+	if plan.pending > 0 then rows[#rows + 1] = { "text", ("Loading %d items from the game: this fills in."):format(plan.pending), "muted" } end
+
+	-- Where to go.
+	rows[#rows + 1] = { "heading", "Where to go next" }
+	if #plan.stops == 0 then
+		rows[#rows + 1] = { "text", plan.pending > 0 and "Still loading." or "Nowhere: you wear, or have in your bags, the best Pathwise knows of.", "text2" }
+	else
+		rows[#rows + 1] = { "text", "The stops that add the most to your gear as a whole; quests, vendors and crafts are sure, drops take luck, so they rank lower. Click one to track all of it and be shown the way.", "text2" }
+	end
+	for i, s in ipairs(plan.stops) do
+		if i > SHOW and not allStops then
+			rows[#rows + 1] = { "button", ("Show %d more"):format(#plan.stops - SHOW), function() allStops = true end }
+			break
+		end
+		local names = {}
+		for _, r in ipairs(s.items) do names[#names + 1] = tostring(r.best.name) end
+		rows[#rows + 1] = { "item", s.items[1].best.link, { title = s.name, titleColor = "text", sub = s.what .. ":  " .. table.concat(names, ", "),
+			corner = s.share and ("+%.0f%% OVERALL"):format(math.max(1, s.share * 100)) or "", cornerColor = GREEN, dim = s.later,
+			onClick = function() Plan.Go(s) end } }
+	end
+
+	-- The character: two columns, the weapons at the bottom.
+	local by = {}
+	for _, r in ipairs(plan.slots) do by[r.slot] = r end
+	rows[#rows + 1] = { "heading", "Slot by slot" }
+	for i = 1, math.max(#Plan.LEFT, #Plan.RIGHT) do
+		for _, side in ipairs({ Plan.LEFT, Plan.RIGHT }) do
+			local r = side[i] and by[side[i]]
+			if r then rows[#rows + 1] = slotCard(r) end
+		end
+	end
+	rows[#rows + 1] = { "text", "Click a slot for everything you could get there. The diamond tracks the piece. Right-click: not for me.", "muted" }
+	return rows
+end
+
 -- Hunts: the best you can get for one slot, ranked, and the gear you track,
 -- as item cards like Pathwise's recipe book and loot browser.
-local UPGRADE = { 0x7F / 255, 0xD9 / 255, 0x8F / 255, 1 } -- the loot browser's upgrade green
+local UPGRADE = GREEN
 local function huntRows()
 	local Best, Hunts = ns.Best, ns.Hunts
 	local level = Gear.Client.Level()
@@ -144,7 +227,6 @@ local function huntRows()
 
 	-- The slot, and its best, ranked.
 	local slots = {}
-	local TWO = { [11] = " 1", [12] = " 2", [13] = " 1", [14] = " 2" }
 	for _, s in ipairs(Best.ORDER) do slots[#slots + 1] = { Gear.SLOT_NAMES[s] .. (TWO[s] or ""), s } end
 	rows[#rows + 1] = { "dropdown", "Slot", { get = function() return Hunts.slot end, set = function(v) Hunts.slot = v S.Refresh() end }, slots }
 	local list, pending = Best.Ranked(slot, 10)
@@ -224,6 +306,7 @@ end
 
 C.CATEGORIES = {
 	{ key = "gear", name = "Upgrades", rows = upgradeRows },
+	{ key = "plan", name = "Your gear", rows = planRows },
 	{ key = "hunts", name = "Hunts", rows = huntRows },
 	{ key = "best", name = "Best in Slot", rows = bestRows },
 	{ key = "look", name = "Look and accent", rows = C.AccentRows },
@@ -233,5 +316,5 @@ C.CATEGORIES = {
 }
 
 -- Redraw as Best in Slot's items arrive, and when Gear's verdicts change.
-S.On("GEAR_BEST_UPDATED", function() if S.IsOpen("best") or S.IsOpen("hunts") then S.Refresh() end end)
+S.On("GEAR_BEST_UPDATED", function() if S.IsOpen("best") or S.IsOpen("hunts") or S.IsOpen("plan") then S.Refresh() end end)
 S.On("GEAR_UPDATED", function() S.Refresh() end)

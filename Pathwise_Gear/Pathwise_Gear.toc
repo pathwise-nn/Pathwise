@@ -23,6 +23,7 @@ Weights.lua
 Gear.lua
 Best.lua
 Hunts.lua
+Plan.lua
 Hooks.lua
 Panel.lua
 Kit\Options.lua

@@ -59,18 +59,20 @@ function Hunts.IsTracked(id) return id ~= nil and store().tracked[id] ~= nil end
 function Hunts.IsHidden(id) return id ~= nil and store().hidden[id] ~= nil end
 function Hunts.Claimed(id) return Hunts.IsTracked(id) or justDone[id] == true end
 
--- Track it and point the way. -> true, or false and why.
-function Hunts.Track(entry)
+-- Track it and point the way (quiet: neither the way nor a word, for a
+-- whole stop at once). -> true, or false and why.
+function Hunts.Track(entry, quiet)
 	local id = entry and entry.id
 	if not id then return false end
 	local name = nameOf(id, entry)
 	if owned(id) then
-		S.Print(("you have %s already."):format(name))
+		if not quiet then S.Print(("you have %s already."):format(name)) end
 		return false, "have"
 	end
 	local d = store()
 	d.tracked[id] = { at = now(), slot = entry.slot }
 	d.done[id] = nil
+	if quiet then changed() return true end
 	local arrow = ns.Pathwise() ~= nil
 	if Best.Chase(entry) then
 		S.Print(("tracking %s (%s): %s."):format(name, Best.SourceText(entry.source), arrow and "the arrow leads there" or "a pin on your map shows where"))

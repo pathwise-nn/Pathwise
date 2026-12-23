@@ -398,3 +398,198 @@ test("recipe book window: the size comes back at login; tabs stay one row and ca
 	eq(columns(900), 3)
 	eq(columns(ns.RecipeBookWindow.MIN_W), 1)
 end)
+
+---------------------------------------------------------------------------
+-- The workshop (Professions/Workshop.lua, UI/Workshop.lua)
+---------------------------------------------------------------------------
+
+local TAILORING = 197
+local function tailor(rank, cap, opts)
+	return character({ [TAILORING] = { rank, cap } }, opts)
+end
+local function knows(ns, line, ids)
+	local known = {}
+	for _, r in ipairs(ns.Workshop.List(line)) do known[r.id] = { learned = false } end
+	for _, id in ipairs(ids) do known[id] = { learned = true } end
+	local c = ns.CharState()
+	c.professions = { recipes = { [line] = known } }
+	ns.Fire("PROFESSIONS_CHANGED")
+end
+
+test("workshop: every craft's recipes, with materials, colours and what they make", function()
+	local _, ns = fresh()
+	local WS = ns.Workshop
+	for _, prof in ipairs(ns.Professions.LIST) do
+		if prof.kind == "craft" then ok(#WS.List(prof.line) >= 15, prof.key .. " has its recipes") end
+	end
+	ok(#WS.List(TAILORING) > 300, "tailoring: all of them, not the guide's only")
+	local bolt = WS.Recipe(2963)
+	eq(bolt.name, "Bolt of Linen Cloth")
+	eq(bolt.reagents[1][1], 2589)
+	eq(bolt.made, 2996)
+	for id, r in pairs({ [2963] = WS.Recipe(2963), [3275] = WS.Recipe(3275) }) do
+		ok(r.yellow and r.grey and r.yellow <= r.grey, "colours of " .. id)
+	end
+	eq(#WS.List(TAILORING, { search = "  silk CLOTH " }) > 0, true, "the search looks at materials too")
+	eq(#WS.List(TAILORING, { search = "no such thing" }), 0)
+end)
+
+test("workshop: known, missing, and which of your characters knows a recipe", function()
+	local stub, ns = tailor(48, 75)
+	local WS = ns.Workshop
+	eq(WS.Known(2963), nil, "nothing read yet")
+	knows(ns, TAILORING, { 2963, 3914 })
+	eq(WS.Known(2963), true)
+	eq(WS.Known(2387), false)
+	eq(#WS.List(TAILORING, { filter = "known" }), 2)
+	ns.Set("knowers.Berrin-Realm", { class = "MAGE", [TAILORING] = "2387,2963" })
+	eq(table.concat(WS.Who(2387), ","), "Berrin")
+	eq(#WS.Who(296), 0, "not part of another number")
+end)
+
+test("workshop: the plan covers every point, uses the bags first and shops for the rest", function()
+	local stub, ns = tailor(1, 75)
+	local WS = ns.Workshop
+	local prof = ns.Professions.BY_KEY.tailoring
+	local p = WS.Plan(prof, { from = 1, to = 75 })
+	local at = 1
+	for _, run in ipairs(p.runs) do
+		eq(run.from, at, "no hole in the plan")
+		ok(not run.gap, "a craft for " .. run.from)
+		ok(run.crafts >= run.to - run.from, "at least one craft a point")
+		ok(run.recipe.grey > run.to - 1, run.recipe.name .. " still gives skill at the end")
+		ok(WS.LearnAt(run.recipe) <= run.from, run.recipe.name .. " can be learned by then")
+		at = run.to
+	end
+	eq(at, 75)
+	local function row(plan, item) for _, r in ipairs(plan.shopping) do if r.item == item then return r end end end
+	local linen = row(p, 2589)
+	ok(linen and linen.missing > 0 and linen.have == 0, "linen to get")
+	eq(row(p, 2996), nil, "bolts are made, not bought")
+	eq(row(p, 2320).from, "vendor", "thread is a vendor's")
+	ok(p.total > 0 and p.guessed, "linen's price is a guess until the Auction House was seen")
+	-- With all of it in the bags there is nothing to buy.
+	stub.items[2589], stub.items[2320] = 5000, 500
+	local q = WS.Plan(prof, { from = 1, to = 75 })
+	local r = row(q, 2589)
+	ok(r and r.missing == 0 and r.have == r.need, "linen is ready")
+end)
+
+test("workshop: only what you know, a gap said so, and nothing with a cooldown", function()
+	local stub, ns = tailor(48, 300)
+	knows(ns, TAILORING, { 2963, 18560 })
+	local p = ns.Workshop.Plan(ns.Professions.BY_KEY.tailoring, { from = 48, to = 300, learn = false })
+	eq(p.runs[1].recipe.id, 2963)
+	eq(p.runs[1].to, 50, "linen bolts are grey at 50")
+	eq(p.runs[2].gap, true)
+	eq(p.runs[2].to, 300, "Mooncloth waits days: never planned")
+	eq(p.scanned, true)
+end)
+
+test("workshop: every craft from 1 to 300, for both factions", function()
+	for _, side in ipairs({ "Alliance", "Horde" }) do
+		local _, ns = character({}, function(s) s.player.faction = side end)
+		for _, prof in ipairs(ns.Professions.LIST) do
+			if prof.kind == "craft" then
+				local p = ns.Workshop.Plan(prof, { from = 1, to = 300, learn = true })
+				for _, run in ipairs(p.runs) do
+					ok(not run.gap, ("%s %s: no craft for %d-%d"):format(side, prof.key, run.from, run.to))
+					ok(not ns.Workshop.Waits(run.recipe.id) and not ns.Workshop.Specialist(run.recipe.id), run.recipe.name)
+				end
+			end
+		end
+	end
+end)
+
+test("workshop: Auction House prices are remembered and used; a cheaper vendor wins", function()
+	local stub, ns = tailor(48, 75)
+	local WS = ns.Workshop
+	local price, from = WS.Price(2589)
+	eq(from, "guess")
+	_G.C_AuctionHouse = {
+		GetBrowseResults = function() return { { itemKey = { itemID = 2589 }, minPrice = 321 }, { itemKey = { itemID = 2320 }, minPrice = 900 }, { itemKey = { itemID = 1 }, minPrice = 5 } } end,
+		GetCommoditySearchResultInfo = function(item) return { unitPrice = 77 } end,
+	}
+	stub.fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+	price, from = WS.Price(2589)
+	eq(price, 321) eq(from, "auction")
+	price, from = WS.Price(2320)
+	eq(price, 10) eq(from, "vendor", "thread at a vendor is cheaper")
+	stub.fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2592)
+	eq((WS.Price(2592)), 77)
+	_G.C_AuctionHouse = nil
+end)
+
+test("workshop: a trainer's window tells what it teaches and asks", function()
+	local stub, ns = tailor(48, 75)
+	local WS = ns.Workshop
+	local r = WS.Recipe(3755) -- Linen Bag: a trainer's recipe the guide does not use
+	local list = { { r.name, 60, 200 }, { "Something else", 5, 10 } }
+	eq(WS.Taught(r, "A"), nil, "not known to be taught yet")
+	eq(WS.SawTrainer(TAILORING), false)
+	GetNumTrainerServices = function() return #list end
+	GetTrainerServiceInfo = function(i) return list[i][1] end
+	GetTrainerServiceSkillReq = function(i) return "Tailoring", list[i][2], true end
+	GetTrainerServiceCost = function(i) return list[i][3], true end
+	stub.fire("TRAINER_SHOW")
+	eq(WS.SawTrainer(TAILORING), true)
+	eq((WS.LearnAt(r)), 60)
+	eq(WS.Taught(r, "A"), "trainer")
+	eq(select(2, WS.Taught(r, "A")), 200)
+	-- Classic's trainer recipes are taken as known; a newer one nobody has
+	-- found is said to be unconfirmed, until a trainer shows it.
+	local banner = WS.Recipe(1229504)
+	eq(WS.Confirmed(r), true)
+	eq(WS.Confirmed(banner), false, "Faction Banner: in the client, taught nowhere we know")
+	list[1] = { banner.name, 1, 10 }
+	stub.fire("TRAINER_SHOW")
+	eq(WS.Confirmed(banner), true)
+	GetNumTrainerServices, GetTrainerServiceInfo, GetTrainerServiceSkillReq, GetTrainerServiceCost = nil, nil, nil, nil
+end)
+
+-- Presses one of the footer's choices.
+local function press(ns, text)
+	for _, b in ipairs(bookFrames(ns).picks) do
+		if b.shown and b.pwText.text == text then b.scripts.OnClick(b) return true end
+	end
+	return false
+end
+
+test("workshop pages: the plan, the recipes and a recipe's own page; gathering keeps the guide", function()
+	local stub, ns = tailor(48, 75)
+	knows(ns, TAILORING, { 2963, 3914, 8776 })
+	stub.items[2589] = 20
+	ns.Panels.OpenRecipeBook("tailoring", "plan")
+	local Book = ns.RecipeBookWindow
+	local texts = stub.texts()
+	ok(contains(texts, "MAKE, IN THIS ORDER"), table.concat(texts, " | "))
+	ok(contains(texts, "SHOPPING LIST"))
+	ok(contains(texts, "Bolt of Linen Cloth"))
+	eq(Book.PlanNow().to, 75)
+	Book.Turn(1)
+	eq(Book.PlanNow().to, 150, "the next goal")
+	ok(press(ns, "What I know"), "only known recipes")
+	eq(ns.Get("workshop.learn"), false)
+	Book.View("all")
+	texts = stub.texts()
+	ok(contains(texts, "Search recipes and materials"))
+	ok(contains(texts, "KNOWN"))
+	ok(press(ns, "Known"))
+	ok(contains(stub.texts(), "3 recipes"))
+	Book.ShowRecipe(2963)
+	texts = stub.texts()
+	ok(contains(texts, "MATERIALS FOR ONE") and contains(texts, "You know this recipe."), table.concat(texts, " | "))
+	ok(contains(texts, "you can make 10 now"))
+	-- Herbalism has no plan of crafts: its guide shows.
+	Book.Open("herbalism")
+	eq(Book.state.view, "guide")
+	ok(not contains(stub.texts(), "SHOPPING LIST"))
+end)
+
+test("workshop: the nearest vendor that keeps a material", function()
+	local stub, ns = tailor(48, 75)
+	local v = ns.Workshop.Vendor(2320)
+	ok(v and v.map and v.name, "a vendor for thread")
+	ok((ns.RecipeBook.Npc(v.npc).friendly or ""):find("H"), "friendly to the Horde")
+	eq(ns.Workshop.Vendor(2589), nil, "nobody sells linen")
+end)

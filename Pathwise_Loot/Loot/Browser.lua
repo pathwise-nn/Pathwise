@@ -4,8 +4,9 @@
 -- as many columns as fit, and a footer with "Show" (everything, or only what
 -- your class can use) and the arrows to the boss before or after.
 --
--- "All instances" opens the contents: a card per dungeon or raid (Dungeons,
--- Raids, Your wishlist along the top). The search box looks through every
+-- "All instances" opens the contents: a card per dungeon or raid (For you,
+-- Dungeons, Raids, Your wishlist along the top). "For you" ranks what is
+-- worth running at your level (Worth.lua). The search box looks through every
 -- boss's loot.
 --
 -- An item card: the item's icon and name in its quality color, a dot in that
@@ -21,7 +22,7 @@
 --   B.Show() / B.Hide() / B.Toggle() / B.Frame() / B.IsShown()
 --   B.SelectInstance(map) / B.SelectBoss(id) / B.Contents(group) / B.Wishlist() / B.Search(text)
 --   B.Wing(i | nil)       an instance with wings (Scarlet Monastery): only that wing's bosses; nil: all
---   B.State() -> { mode = "boss" | "contents" | "wishlist" | "search", map, boss, wing, group, text }
+--   B.State() -> { mode = "boss" | "contents" | "worth" | "wishlist" | "search", map, boss, wing, group, text }
 --   B.Rows() -> the item cards shown: { { item, encounter, entry, where }, ... }
 
 local ADDON, ns = ...
@@ -199,7 +200,7 @@ end
 
 -- The kinds of item, as the buttons under the boss's name.
 B.KINDS = L.SLOT_FILTERS
-local GROUPS = { { "Dungeons", "dungeon" }, { "Raids", "raid" }, { "Your wishlist", "wishlist" } }
+local GROUPS = { { "For you", "worth" }, { "Dungeons", "dungeon" }, { "Raids", "raid" }, { "Your wishlist", "wishlist" } }
 
 local function passesClass(it) return not ns.Get("loot.usable") or L.Usable(it) end
 
@@ -435,6 +436,117 @@ local function instanceCard(x, y, w, inst, here, level)
 	b:SetScript("OnClick", function() B.SelectInstance(inst.map) end)
 	cardLook(b, isHere)
 	b:SetAlpha(level and inst.levels and level < inst.levels[1] - 5 and 0.7 or 1)
+	return b
+end
+
+-- A card in "For you": the instance, why it is worth a run, and the items
+-- there for you as icons (hover: the item; click: its boss).
+local WORTH_H, PICK, PICK_GAP = 92, 30, 5
+local function pickIcon(parent, i)
+	local b = parent.picks[i]
+	if b then return b end
+	b = CreateFrame("Button", nil, parent)
+	b:SetSize(PICK, PICK)
+	local rim = b:CreateTexture(nil, "BACKGROUND")
+	rim:SetAllPoints()
+	rim:SetColorTexture(0, 0, 0, 1)
+	-- Its quality: a line under the icon.
+	b.edge = b:CreateTexture(nil, "OVERLAY")
+	b.edge:SetHeight(2)
+	b.edge:SetPoint("BOTTOMLEFT", 1, 1)
+	b.edge:SetPoint("BOTTOMRIGHT", -1, 1)
+	b.icon = b:CreateTexture(nil, "ARTWORK")
+	b.icon:SetPoint("TOPLEFT", 1, -1)
+	b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+	b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+	b.mark = b:CreateTexture(nil, "OVERLAY")
+	b.mark:SetTexture(T.MEDIA .. "glyph-diamond")
+	b.mark:SetSize(10, 10)
+	b.mark:SetPoint("TOPRIGHT", 3, 3)
+	b:SetScript("OnEnter", function(self)
+		cardHover(parent, true)
+		if GameTooltip and self.pwLink then
+			GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+			pcall(GameTooltip.SetHyperlink, GameTooltip, self.pwLink)
+			GameTooltip:Show()
+		end
+	end)
+	b:SetScript("OnLeave", function()
+		cardHover(parent, false)
+		if GameTooltip then GameTooltip:Hide() end
+	end)
+	parent.picks[i] = b
+	return b
+end
+
+local function worthCard(x, y, w, row, first)
+	local b = pool("worth", function()
+		local b = newCard()
+		b.picks = {}
+		b.icon:ClearAllPoints()
+		b.icon:SetPoint("TOPLEFT", 6, -6)
+		b.more = T.Text(b, "small", "muted")
+		b.more:SetWordWrap(false)
+		b:SetScript("OnEnter", function(self) cardHover(self, true) end)
+		b:SetScript("OnLeave", function(self) cardHover(self, false) end)
+		return b
+	end)
+	local inst = row.inst
+	b:ClearAllPoints()
+	b:SetPoint("TOPLEFT", W.child, "TOPLEFT", x, -y)
+	b:SetSize(w, WORTH_H)
+	local icon
+	for _, eid in ipairs(inst.encounters) do
+		icon = bossIcon(L.Encounter(eid))
+		if icon then break end
+	end
+	b.icon.tex:SetTexture(icon or QUESTION)
+	b.corner:SetText(first and "BEST FOR YOU" or (inst.raid and "RAID" or ""))
+	textColor(b.corner, first and "accent" or "muted")
+	b.name:SetWidth(max(40, w - 70 - (b.corner:GetStringWidth() or 0)))
+	b.name:SetText(inst.name)
+	textColor(b.name, "text")
+	local bits = {}
+	local lv = levelsText(inst)
+	if lv then bits[1] = "level " .. lv end
+	if row.upgrades > 0 then bits[#bits + 1] = ("%d upgrade%s"):format(row.upgrades, row.upgrades == 1 and "" or "s") end
+	if row.best then
+		bits[#bits + 1] = row.best.empty and ("empty slot: %s"):format((row.best.slot or "gear"):lower())
+			or (row.best.pct and ("best +%.0f%%"):format(row.best.pct)) or nil
+	end
+	if row.wishes > 0 then bits[#bits + 1] = ("%d on your wishlist"):format(row.wishes) end
+	b.sub:SetWidth(max(40, w - 64))
+	b.sub:SetText(table.concat(bits, "  ·  "))
+	local dc = T.Color(row.upgrades > 0 and "success" or "accent")
+	b.dot:SetVertexColor(dc[1], dc[2], dc[3], 1)
+	-- The items, as many as fit.
+	local quests = row.quests > 0 and ("%d quest%s"):format(row.quests, row.quests == 1 and "" or "s") or nil
+	local room = max(1, floor((w - 16 - (quests and 92 or 34)) / (PICK + PICK_GAP)))
+	local n = min(#row.items, room)
+	for i = 1, n do
+		local d = row.items[i]
+		local p, it = pickIcon(b, i), L.Item(d.item)
+		p:ClearAllPoints()
+		p:SetPoint("BOTTOMLEFT", 8 + (i - 1) * (PICK + PICK_GAP), 9)
+		p.icon:SetTexture(it.icon or QUESTION)
+		local c = qualityColor(it.quality)
+		p.edge:SetColorTexture(c[1], c[2], c[3], 1)
+		local ac = T.Color("accent")
+		p.mark:SetVertexColor(ac[1], ac[2], ac[3], 1)
+		p.mark:SetShown(d.wished and true or false)
+		p.pwLink = it.link
+		p:SetScript("OnClick", function() B.SelectBoss(d.encounter) end)
+		p:Show()
+	end
+	for i = n + 1, #b.picks do b.picks[i]:Hide() end
+	b.more:ClearAllPoints()
+	b.more:SetPoint("BOTTOMLEFT", 8 + n * (PICK + PICK_GAP) + 4, 18)
+	local more = {}
+	if #row.items > n then more[1] = ("+%d"):format(#row.items - n) end
+	more[#more + 1] = quests
+	b.more:SetText(table.concat(more, "  ·  "))
+	b:SetScript("OnClick", function() B.SelectInstance(inst.map) end)
+	cardLook(b, first and true or false)
 	return b
 end
 
@@ -845,15 +957,25 @@ end
 local function groupChapters()
 	local list = {}
 	for _, g in ipairs(GROUPS) do
+		if g[2] == "worth" then
+			list[#list + 1] = { g[1], "worth a run", "worth", false }
+		else
 		local n = g[2] == "wishlist" and #L.Wishlist() or #instancesOf(g[2])
 		local what = g[2] == "wishlist" and "item" or (g[2] == "raid" and "raid" or "dungeon")
 		list[#list + 1] = { g[1], ("%d %s%s"):format(n, what, n == 1 and "" or "s"), g[2], n == 0 }
+		end
 	end
 	return list
 end
 
 local function pickKind(v) ns.Set("loot.slot", v) end
-local function pickGroup(v) if v == "wishlist" then B.Wishlist() else B.Contents(v) end end
+local function pickGroup(v) if v == "wishlist" then B.Wishlist() elseif v == "worth" then B.Worth() else B.Contents(v) end end
+-- The page of the contents on show: its place in GROUPS.
+local function groupIndex()
+	local v = (state.mode == "wishlist" or state.mode == "worth") and state.mode or (state.group == "raid" and "raid" or "dungeon")
+	for i, g in ipairs(GROUPS) do if g[2] == v then return i end end
+	return 1
+end
 
 local function drawFooter(label, canBack, canOn, filters)
 	local mine = ns.Get("loot.usable") and true or false
@@ -869,6 +991,42 @@ local function drawFooter(label, canBack, canOn, filters)
 	W.prev:SetAlpha(canBack and 1 or 0.35)
 	W.next:SetEnabled(canOn)
 	W.next:SetAlpha(canOn and 1 or 0.35)
+end
+
+-- "For you": what is worth running at your level.
+function B.DrawWorth(y)
+	local level = myLevel() or 1
+	local rows, waiting = L.Worth(level)
+	local good, rest = {}, {}
+	for _, r in ipairs(rows) do
+		if r.value > 0 then good[#good + 1] = r else rest[#rest + 1] = r.inst.name end
+	end
+	local sub = L.HasGear() and "Ranked by what a full run gives you on average: upgrades for your spec, and your wishlist."
+		or "Ranked by your wishlist. With Pathwise Gear installed, upgrades for your spec count too."
+	y = drawTitle(y, "Worth running", ("level %d"):format(level), state.map and "Back to the bosses" or nil,
+		function() B.SelectInstance(state.map) end, sub)
+	y = drawChapters(y, groupChapters(), "worth", pickGroup)
+	placeScroll(y)
+	local pw = W.pageW
+	local cols = max(1, min(2, floor((pw + CARD_GAP) / (300 + CARD_GAP))))
+	local cw = (pw - (cols - 1) * CARD_GAP) / cols
+	local h = 0
+	for n, r in ipairs(good) do
+		local col, row = (n - 1) % cols, floor((n - 1) / cols)
+		worthCard(col * (cw + CARD_GAP), row * (WORTH_H + CARD_GAP), cw, r, n == 1)
+		h = (row + 1) * (WORTH_H + CARD_GAP)
+	end
+	if #good == 0 then
+		h = line(h, 0, pw, #rows == 0 and "No dungeon is made for your level yet: the first ones start around 13."
+			or (waiting > 0 and "Reading the items from the game..." or "Nothing at your level beats what you wear. Put items on your wishlist to see where they drop."), "body", "text2") + 6
+	end
+	h = h + 8
+	if waiting > 0 and #good > 0 then h = line(h, 0, pw, ("The game is still sending %d items: the order can change."):format(waiting), "small", "muted") + 2 end
+	if #rest > 0 then h = line(h, 0, pw, "Nothing for you in: " .. table.concat(rest, ", ") .. ".", "small", "muted") + 2 end
+	h = line(h, 0, pw, "Counted as if each boss dropped one of its items, each as likely as the next: nobody has drop chances for Forever.", "small", "muted")
+	local gi = groupIndex()
+	drawFooter(("Page %d / %d"):format(gi, #GROUPS), gi > 1, gi < #GROUPS, false)
+	return y, h
 end
 
 local function indexOf(list, v)
@@ -925,7 +1083,7 @@ function draw()
 				h = (row + 1) * (CARD_H + CARD_GAP)
 			end
 			h = line(h + 8, 0, W.pageW, "Instances, bosses and levels: Forever's own client data.", "small", "muted")
-			local gi = state.group == "raid" and 2 or 1
+			local gi = groupIndex()
 			drawFooter(("Page %d / %d"):format(gi, #GROUPS), gi > 1, gi < #GROUPS, false)
 		else
 			local rows, before = itemRows()
@@ -937,8 +1095,12 @@ function draw()
 			placeScroll(y)
 			shown = rows
 			h = drawItems(rows, before == 0 and "Nothing on your wishlist yet." or "Nothing here for these filters.", nil)
-			drawFooter(("Page %d / %d"):format(3, #GROUPS), true, false, true)
+			drawFooter(("Page %d / %d"):format(#GROUPS, #GROUPS), true, false, true)
 		end
+	elseif state.mode == "worth" then
+		y = drawWings(y, nil)
+		y = drawTabs(y, {})
+		y, h = B.DrawWorth(y)
 	else -- search
 		y = drawWings(y, nil)
 		y = drawTabs(y, {})
@@ -1046,6 +1208,13 @@ function B.Wishlist()
 	draw()
 end
 
+function B.Worth()
+	state.mode, state.text = "worth", nil
+	L.ForgetGains() -- your spec or weights may have changed in Pathwise Gear
+	top()
+	draw()
+end
+
 function B.Search(text)
 	text = tostring(text or "")
 	if text:gsub("%s", "") == "" then
@@ -1063,8 +1232,8 @@ function B.Turn(delta)
 		local list = bossesOf(L.Instance(state.map))
 		local i = (indexOf(list, state.boss) or 1) + delta
 		if list[i] then B.SelectBoss(list[i]) end
-	elseif state.mode == "contents" or state.mode == "wishlist" then
-		local i = (state.mode == "wishlist" and 3 or (state.group == "raid" and 2 or 1)) + delta
+	elseif state.mode ~= "search" then
+		local i = groupIndex() + delta
 		if GROUPS[i] then pickGroup(GROUPS[i][2]) end
 	end
 end
@@ -1096,6 +1265,7 @@ local function refresh() if W.frame and W.frame:IsShown() then draw() end end
 ns.On("LOOT_SEEN", refresh)
 ns.On("ITEMS_CHANGED", refresh)
 ns.On("WISHLIST_CHANGED", refresh)
+ns.On("WORTH_CHANGED", function() if state.mode == "worth" then refresh() end end)
 ns.On("FONTS_READY", refresh)
 ns.On("SETTING_CHANGED", function(path)
 	-- Back to the defaults, or another profile: its size too.

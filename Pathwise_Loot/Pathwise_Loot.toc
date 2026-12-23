@@ -19,6 +19,7 @@ Kit\Movers.lua
 Data\Loot.lua
 Loot\Catalog.lua
 Loot\Learn.lua
+Loot\Worth.lua
 Loot\Browser.lua
 Kit\Options.lua
 Pages.lua

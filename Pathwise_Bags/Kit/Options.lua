@@ -60,8 +60,11 @@ C.CATEGORIES = {} -- filled by the addon's Pages.lua
 --                                           note in the corner, a diamond on the right.
 --                                           card = { title, sub, corner, cornerColor,
 --                                           chosen, mark, markTip, dim, onClick(button),
---                                           onMark() }. Hover: the game's item tooltip;
+--                                           onMark(), half, titleColor }. half: two in a
+--                                           row, side by side. Hover: the game's item tooltip;
 --                                           Shift- or Ctrl-click: the game's own.
+--       { "meter", label, share, text }     a bar filled to a share (0 to 1), its label over
+--                                           it on the left and a text on the right
 
 
 function C.AccentRows()
@@ -191,6 +194,25 @@ function makers.heading()
 	return f
 end
 function makers.text() local f = T.Text(body, "body", "text") f:SetWordWrap(true) return f end
+function makers.meter()
+	local f = CreateFrame("Frame", nil, body)
+	f.label = T.Text(f, "body", "text")
+	f.label:SetPoint("TOPLEFT", 0, 0)
+	f.label:SetWordWrap(false)
+	f.value = T.Text(f, "body", "accent")
+	f.value:SetPoint("TOPRIGHT", 0, 0)
+	f.value:SetJustifyH("RIGHT")
+	local track = f:CreateTexture(nil, "BACKGROUND")
+	track:SetHeight(6)
+	track:SetPoint("TOPLEFT", 0, -22)
+	track:SetPoint("TOPRIGHT", 0, -22)
+	T.Paint(track, "border")
+	f.fill = f:CreateTexture(nil, "ARTWORK")
+	f.fill:SetHeight(6)
+	f.fill:SetPoint("TOPLEFT", 0, -22)
+	T.Paint(f.fill, "accent")
+	return f
+end
 function makers.toggle()
 	return makeRow(function(f)
 		local s = T.Switch(f)
@@ -577,8 +599,10 @@ function C.Render()
 		f.label:SetWidth(inner - (right or 0) - 8)
 		return note and note ~= "" and ((f.note:GetStringHeight() or 12) + 6) or 0
 	end
+	local half -- where a half-width card's neighbour goes
 	for i, r in ipairs(cat.rows()) do
 		local kind = r[1]
+		if half and not (kind == "item" and r[3] and r[3].half) then half = nil end
 		if kind == "heading" then
 			local f = take("heading", makers.heading)
 			f.text:SetText(r[2])
@@ -802,12 +826,14 @@ function C.Render()
 			b.corner:SetText(card.corner or "")
 			T.TextColor(b.corner, card.cornerColor or "accent")
 			local cw = (card.corner and card.corner ~= "") and ((b.corner:GetStringWidth() or 0) + 8) or 0
-			b.name:SetWidth(math.max(40, inner - 80 - cw))
+			local w = card.half and math.floor((inner - 6) / 2) or inner
+			local room = w - (card.mark ~= nil and 80 or 58)
+			b.name:SetWidth(math.max(40, room - cw))
 			b.name:SetText(card.title or name or tostring(r[2]))
-			local qc = qualityColor(quality)
+			local qc = card.titleColor and T.Color(card.titleColor) or qualityColor(quality)
 			T.TextColor(b.name, qc)
 			b.dot:SetVertexColor(qc[1], qc[2], qc[3], 1)
-			b.sub:SetWidth(math.max(40, inner - 80))
+			b.sub:SetWidth(math.max(40, room - 13))
 			b.sub:SetText(card.sub or "")
 			b.mark:SetShown(card.mark ~= nil)
 			local mc = card.mark and T.Color("accent") or T.Color("muted")
@@ -821,7 +847,24 @@ function C.Render()
 			cardLook(b, false)
 			b:SetAlpha(card.dim and 0.55 or 1)
 			b:SetHeight(46)
-			place(b, 46, 6)
+			if card.half and half then
+				b:ClearAllPoints()
+				b:SetPoint("TOPLEFT", body, "TOPLEFT", w + 6, -half)
+				half = nil
+			else
+				half = card.half and y + 6 or nil
+				place(b, 46, 6)
+			end
+			b:SetWidth(w)
+		elseif kind == "meter" then
+			local f = take("meter", makers.meter)
+			f.label:SetText(r[2])
+			f.value:SetText(r[4] or "")
+			f:SetHeight(28)
+			place(f, 28, 10)
+			local share = math.max(0, math.min(1, r[3] or 0))
+			f.fill:SetWidth(math.max(1, inner * share))
+			f.fill:SetShown(share > 0)
 		elseif kind == "button" then
 			local b = take("button", makers.button)
 			b.pwText:SetText(r[2])

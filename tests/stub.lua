@@ -12,7 +12,13 @@ local function noop() end
 local Widget = {}
 Widget.__index = function(self, k)
 	local v = rawget(Widget, k)
+	-- A font string has no SetColorTexture in the game: code asks for it to
+	-- tell the two apart.
+	if k == "SetColorTexture" and rawget(self, "kind") == "FontString" then return nil end
 	if v ~= nil then return v end
+	-- Methods (Capitalised) are accepted and do nothing; a missing data
+	-- field (lowercase) is nil, as on a real frame.
+	if type(k) == "string" and k:match("^%l") then return nil end
 	return noop
 end
 
