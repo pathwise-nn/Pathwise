@@ -3,7 +3,7 @@
 ## Notes-ruRU: Каждое задание. Каждый рецепт. Каждый уровень. Маршруты прокачки 1-60 и гиды по профессиям 1-300 для WoW: Forever.
 ## Notes: Every quest. Every craft. Every level.
 ## Author: leight_nn & florp
-## Version: 0.3.34
+## Version: 0.3.35
 ## IconTexture: Interface\AddOns\Pathwise\Media\icon
 ## SavedVariables: PathwiseSettings
 ## SavedVariablesPerCharacter: PathwiseCharSettings
@@ -45,6 +45,7 @@ UI\Hub.lua
 UI\ItemButton.lua
 UI\Panels.lua
 UI\RecipeBook.lua
+UI\Workshop.lua
 UI\RouteBook.lua
 UI\MinimapButton.lua
 UI\XPBar.lua
@@ -58,5 +59,6 @@ Routes\Other.lua
 Professions\Professions.lua
 Professions\Gathering.lua
 Professions\RecipeBook.lua
+Professions\Workshop.lua
 Core\Commands.lua
 Core\Suite.lua

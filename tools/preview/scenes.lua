@@ -57,6 +57,76 @@ local function onRoute(ns, id, home)
 end
 
 -- A Horde character instead: an Undead mage at Brill in Tirisfal Glades.
+-- Pathwise Loot: the items of the dungeons around level 18, with stats made
+-- up from their level (for the picture only), and what this warrior wears.
+local EQUIP = { [1] = "INVTYPE_HEAD", [2] = "INVTYPE_NECK", [3] = "INVTYPE_SHOULDER", [5] = "INVTYPE_CHEST", [6] = "INVTYPE_WAIST", [7] = "INVTYPE_LEGS",
+	[8] = "INVTYPE_FEET", [9] = "INVTYPE_WRIST", [10] = "INVTYPE_HAND", [11] = "INVTYPE_FINGER", [12] = "INVTYPE_TRINKET", [13] = "INVTYPE_WEAPON",
+	[14] = "INVTYPE_SHIELD", [16] = "INVTYPE_CLOAK", [17] = "INVTYPE_2HWEAPON", [20] = "INVTYPE_ROBE", [21] = "INVTYPE_WEAPONMAINHAND" }
+local function lootItems()
+	ITEM_QUALITY_COLORS = { [0] = { r = 0.62, g = 0.62, b = 0.62 }, { r = 1, g = 1, b = 1 }, { r = 0.12, g = 1, b = 0 }, { r = 0, g = 0.44, b = 0.87 }, { r = 0.64, g = 0.21, b = 0.93 } }
+	stub.player.level = 18
+	local data = {}
+	assert(loadfile("Pathwise_Loot/Data/Loot.lua"))("Pathwise_Loot", data)
+	local D = data.LootData
+	stub.fire("ADDON_LOADED", "Pathwise_Loot")
+	for id, it in pairs(D and D.ITEMS or {}) do
+		if it[3] and it[3] > 0 and it[3] <= 32 and EQUIP[it[5]] then
+			local n = it[3]
+			stub.itemInfo[id] = { it[1], it[2] > 0 and it[2] or 2, n, 100, it[6] or 4, it[7] or 1, EQUIP[it[5]], it[4] or 1 }
+			local odd = id % 3
+			stub.itemStats[id] = { ITEM_MOD_STRENGTH_SHORT = odd == 0 and math.floor(n / 4) or odd, ITEM_MOD_STAMINA_SHORT = math.floor(n / 6), ITEM_MOD_AGILITY_SHORT = odd == 1 and math.floor(n / 5) or nil,
+				ITEM_MOD_DAMAGE_PER_SECOND_SHORT = it[6] == 2 and n / 2 or nil }
+		end
+	end
+	local worn = { [1] = "Ridge Helm", [5] = "Militia Tunic", [7] = "Ridge Legguards", [8] = "Scout's Boots", [10] = "Ridge Gauntlets", [16] = "Recruit's Longsword" }
+	local loc = { [1] = 1, [5] = 5, [7] = 7, [8] = 8, [10] = 10, [16] = 13 }
+	for slot, name in pairs(worn) do
+		local id = 400 + slot
+		stub.itemInfo[id] = { name, 2, 16, 60, slot == 16 and 2 or 4, slot == 16 and 7 or 3, EQUIP[loc[slot]], 11 }
+		stub.itemStats[id] = { ITEM_MOD_STRENGTH_SHORT = 3, ITEM_MOD_STAMINA_SHORT = 2, ITEM_MOD_DAMAGE_PER_SECOND_SHORT = slot == 16 and 7 or nil }
+		stub.equipped[slot] = id
+	end
+end
+
+-- Gear's planner: only the items the picture has facts for, a few of them
+-- from quests, vendors and monsters instead of bosses.
+local function planData(ns)
+	local G, Q = ns.Data.gear, ns.Quests
+	for id in pairs(G) do if not stub.itemInfo[id] then G[id] = nil end end
+	local quests, vendors, monsters = {}, {}, {}
+	for id in pairs(ns.Data.quests) do
+		if #quests < 40 and Q.ForPlayer(id, Q.Player()) and not Q.Closed(id) and (Q.Giver(id) or {}).map == 1436 then quests[#quests + 1] = id end
+	end
+	for id, n in pairs(ns.Data.npcs) do
+		if n[5] and n[5][1436] and n[4] == "A" and #vendors < 10 then vendors[#vendors + 1] = id end
+		if n[5] and n[5][1433] and not n[4] and #monsters < 10 then monsters[#monsters + 1] = id end
+	end
+	local ids = {}
+	for id in pairs(G) do ids[#ids + 1] = id end
+	table.sort(ids)
+	for i, id in ipairs(ids) do
+		local g, k = G[id], i % 6
+		if k == 0 and quests[1] then g[5], g[6], g[9] = { quests[i % #quests + 1] }, nil, nil
+		elseif k == 1 and vendors[1] then g[6], g[7], g[9] = nil, { vendors[i % #vendors + 1] }, nil
+		elseif k == 2 and monsters[1] then g[6], g[9] = { monsters[i % #monsters + 1] }, nil end
+	end
+	PathwiseGear.Best.Clear()
+end
+
+-- A tailor at 48 with some cloth, whose recipes the addon has read; an alt
+-- further on.
+local function tailor(ns)
+	stub.items[2589], stub.items[2996], stub.items[2320] = 26, 4, 3
+	local known = {}
+	for _, id in ipairs({ 2963, 2387, 2393, 3914, 3915, 8776, 12044, 12045, 3840, 2385, 2386 }) do known[id] = { learned = true } end
+	for _, r in ipairs(ns.Workshop.List(197)) do known[r.id] = known[r.id] or { learned = false } end
+	local c = ns.CharState()
+	c.professions = c.professions or {}
+	c.professions.recipes = { [197] = known }
+	ns.Fire("PROFESSIONS_CHANGED")
+	ns.Set("knowers.Berrin-Forever", { class = "MAGE", [197] = "2963,2387,2393,2397,2399,3755,3757,3813,3839,3842,3847,6521,7623,7624,7629,7630,8465" })
+end
+
 local function horde()
 	local p = stub.player
 	p.race, p.raceID, p.class, p.faction, p.level = "Scourge", 5, "MAGE", "Horde", 9
@@ -223,8 +293,8 @@ end
 return {
 	setup = setup,
 	-- Other Pathwise addons a scene loads with Pathwise.
-	addons = { bags = { "Pathwise_Gear", "Pathwise_Bags" }, gear = { "Pathwise_Gear" }, ["gear-hunts"] = { "Pathwise_Gear" }, insights = { "Pathwise_Insights" }, ["insights-map"] = { "Pathwise_Insights" }, ["insights-zone"] = { "Pathwise_Insights" }, ["insights-share"] = { "Pathwise_Insights" }, ["insights-full"] = { "Pathwise_Insights" } },
-	before = { ["hub-horde"] = horde, ["tracker-horde"] = horde, bags = bagItems, ["gear-hunts"] = huntItems, insights = insightsLog, ["insights-map"] = insightsLog, ["insights-zone"] = insightsLog, ["insights-share"] = insightsLog, ["insights-full"] = insightsLog },
+	addons = { bags = { "Pathwise_Gear", "Pathwise_Bags" }, gear = { "Pathwise_Gear" }, ["gear-hunts"] = { "Pathwise_Gear" }, ["gear-plan"] = { "Pathwise_Gear" }, ["loot-worth"] = { "Pathwise_Gear", "Pathwise_Loot" }, insights = { "Pathwise_Insights" }, ["insights-map"] = { "Pathwise_Insights" }, ["insights-zone"] = { "Pathwise_Insights" }, ["insights-share"] = { "Pathwise_Insights" }, ["insights-full"] = { "Pathwise_Insights" } },
+	before = { ["hub-horde"] = horde, ["tracker-horde"] = horde, bags = bagItems, ["gear-hunts"] = huntItems, ["gear-plan"] = lootItems, ["loot-worth"] = lootItems, insights = insightsLog, ["insights-map"] = insightsLog, ["insights-zone"] = insightsLog, ["insights-share"] = insightsLog, ["insights-full"] = insightsLog },
 	scenes = {
 		hub = function(ns)
 			onRoute(ns)
@@ -288,6 +358,25 @@ return {
 			onRoute(ns)
 			ns.Panels.OpenRecipeBook(nil)
 		end,
+		["recipe-plan"] = function(ns)
+			onRoute(ns)
+			tailor(ns)
+			ns.Set("recipebook.size", { 640, 760 })
+			ns.Panels.OpenRecipeBook("tailoring", "plan")
+		end,
+		["recipe-all"] = function(ns)
+			onRoute(ns)
+			tailor(ns)
+			ns.Set("recipebook.size", { 640, 760 })
+			ns.Panels.OpenRecipeBook("tailoring", "all")
+			stub.advance(1)
+		end,
+		["recipe-page"] = function(ns)
+			onRoute(ns)
+			tailor(ns)
+			ns.Panels.OpenRecipeBook("tailoring", "all")
+			ns.RecipeBookWindow.ShowRecipe(7629)
+		end,
 		professions = function(ns)
 			onRoute(ns)
 			ns.Fire("SHOW_PROFESSIONS")
@@ -316,6 +405,19 @@ return {
 			onRoute(ns)
 			huntData(ns)
 			SlashCmdList.PATHWISEGEAR("hunts")
+			stub.advance(1)
+		end,
+		["gear-plan"] = function(ns)
+			onRoute(ns)
+			planData(ns)
+			PathwiseGearSettings = PathwiseGearSettings or {}
+			PathwiseGear.Set("config.height", 860)
+			SlashCmdList.PATHWISEGEAR("plan")
+			stub.advance(1)
+		end,
+		["loot-worth"] = function(ns)
+			onRoute(ns)
+			SlashCmdList.PATHWISELOOT("worth")
 			stub.advance(1)
 		end,
 		insights = function(ns)
@@ -352,5 +454,5 @@ return {
 		end,
 	},
 	order = { "hub", "hub-horde", "hub-class", "hub-prof", "hub-wide", "hub-narrow", "tracker", "tracker-horde", "window", "minimal",
-		"settings", "settings-themes", "routebook", "routebook-page", "recipebook", "professions", "profession", "dungeons", "skip", "bags", "gear", "gear-hunts", "insights", "insights-map", "insights-zone", "insights-share", "insights-full" },
+		"settings", "settings-themes", "routebook", "routebook-page", "recipebook", "recipe-plan", "recipe-all", "recipe-page", "professions", "profession", "dungeons", "skip", "bags", "gear", "gear-hunts", "gear-plan", "loot-worth", "insights", "insights-map", "insights-zone", "insights-share", "insights-full" },
 }

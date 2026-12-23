@@ -106,7 +106,7 @@ local function questUse(id)
 	local p = Q.Player()
 	local later, any = nil, false
 	for _, q in ipairs(list) do
-		if Q.ForPlayer(q, p) then
+		if Q.ForPlayer(q, p) and (not Q.InGame or Q.InGame(q)) then
 			any = true
 			if Q.OnQuest(q) then return "log", q end
 			if not Q.Done(q) and not Q.Closed(q) and not later then later = q end

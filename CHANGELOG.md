@@ -6,6 +6,41 @@ that version's section.
 
 ## Unreleased
 
+## 0.3.35 (2026-12-23)
+
+Brought up to date with Forever's live client (1.60.1.71619). Not checked in
+game.
+
+### Pathwise: professions
+- Recipe book > Your plan: pick a goal, and it works out the cheapest way
+  there from your skill, craft by craft, with a shopping list. It counts what
+  you already carry, what you can make on the way, and Auction House prices
+  you have seen (or Auctionator's and TSM's).
+- Recipe book > All recipes: every recipe your professions have, with a
+  search, and Known, Missing and Gives skill filters. Click one for its
+  materials, what they cost, where to learn it and who of your characters
+  knows it.
+
+### Pathwise Gear: your whole character
+- Your gear (/pwgear plan): every slot side by side, what you wear against
+  the best you can get now, in 5 levels or at 60, and how close you are.
+- Where to go next: the zones, dungeons, vendors and crafts that add the most
+  to your gear, sure things first. One click tracks everything there and
+  shows the way.
+- "Loading items" no longer waits forever for items the game doesn't have.
+
+### Pathwise Loot: what to run
+- For you (/pwloot worth): the dungeons and raids at your level, ranked by
+  the upgrades and wishlist items in them for you.
+- A line in chat when an upgrade or a wishlist item is up for a roll. It
+  never rolls for you, and can be turned off.
+- Dungeon levels are now the game's own.
+
+### Quests and dungeons
+- Dungeon levels, wings too, are the game's own, from its Group Finder.
+- 104 quests that aren't in Forever are no longer suggested, and six quests
+  have the level players saw.
+
 ## 0.3.34 (2026-12-22)
 
 Not checked in game.

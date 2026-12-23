@@ -1340,7 +1340,7 @@ test("dungeons panel and page; entrance pins on the world map", function()
 	local stub, ns = login(function(s) s.player.level = 19 end)
 	SlashCmdList.PATHWISE("dungeons")
 	local texts = stub.texts()
-	ok(contains(texts, "Wailing Caverns   18-21"), table.concat(texts, " | "))
+	ok(contains(texts, "Wailing Caverns   15-24"), table.concat(texts, " | "))
 	ok(stub.clickLabelText("Wailing Caverns"), "open its page")
 	texts = stub.texts()
 	ok(contains(texts, "Go to the entrance"))
@@ -1597,7 +1597,7 @@ test("zones at 28 (Undead): a route working in a zone counts, cities and other r
 	ok(contains(texts, "City: the routes stop here for trainers and hand-ins"), "the city note")
 	local coming = 0
 	for _, z in pairs(by) do if not (z.route or z.city or z.raceRoute) then coming = coming + 1 eq(z.map, 1431, "only Duskwood, which has no Horde route") end end
-	eq(coming, 1)
+	eq(coming, 0, "Duskwood too has no quests for the Horde: the ones the data has are not in the game")
 end)
 
 test("zones: another race's starting zone names its route, and does not offer it", function()

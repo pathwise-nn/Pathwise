@@ -3,7 +3,7 @@
 -- the browser, Pathwise Gear's upgrade marks, the tooltip line and the
 -- minimap button.
 local h = ...
-local test, eq, ok = h.test, h.eq, h.ok
+local test, eq, ok, near, lastPrint = h.test, h.eq, h.ok, h.near, h.lastPrint
 
 -- Forever's client APIs this addon calls, as a test wants them. Every test
 -- sets them all, so none leaks from one test into the next.
@@ -609,6 +609,144 @@ test("browser: All instances lists the dungeons and raids; a card opens one", fu
 	eq(B.State().group, "raid", "the arrow turns to the raids")
 	B.Turn(1)
 	eq(B.State().mode, "wishlist", "then the wishlist")
+end)
+
+---------------------------------------------------------------------------
+-- What is worth running (Worth.lua)
+---------------------------------------------------------------------------
+
+-- A stand-in for Pathwise Gear: it says how much better each item is.
+-- The boss's items the level fits: { map, encounter, { item ids } }.
+local function dungeonLoot(ns, map)
+	local L = ns.Loot
+	for _, eid in ipairs(L.Instance(map).encounters) do
+		local ids = {}
+		for _, e in ipairs(L.Encounter(eid).loot) do
+			local it = L.Item(e.id)
+			if L.Usable(it) and L.Kind(it) ~= "other" then ids[#ids + 1] = e.id end
+		end
+		if #ids >= 1 then return eid, ids end
+	end
+end
+local function withGains(gains, level)
+	return {
+		pathwise = { Gear = { SLOT_NAMES = { "Head" }, IsUpgrade = function() return false end, Compare = function(link)
+			local d = gains[tonumber(link:match("item:(%d+)"))]
+			return d and { delta = d, pct = d, slot = 1, usable = true } or { delta = -1, slot = 1, usable = true }
+		end } },
+		setup = function(s) s.player.level = level or 20 end,
+	}
+end
+local function know(stub, ids) for _, id in ipairs(ids) do stub.itemInfo[id] = { "Item " .. id, 2, 20 } end end
+
+test("worth: dungeons at your level, ranked by what a run gives you", function()
+	local gains = {}
+	local stub, ns = fresh(withGains(gains, 20))
+	local L = ns.Loot
+	local list = L.Worth()
+	ok(#list > 1, "some dungeons fit level 20")
+	for _, r in ipairs(list) do
+		ok(20 >= r.inst.levels[1] - 1 and 20 <= r.inst.levels[2] + 3, r.inst.name)
+		eq(r.value, 0, "nothing for you yet")
+	end
+	-- One big upgrade in the Deadmines.
+	local eid, ids = dungeonLoot(ns, 36)
+	know(stub, ids)
+	gains[ids[1]] = 12
+	L.ForgetGains()
+	list = L.Worth()
+	eq(list[1].inst.map, 36, "the Deadmines first")
+	eq(list[1].upgrades, 1)
+	eq(list[1].best.delta, 12)
+	near(list[1].value, 12 / #L.Encounter(eid).loot, 1e-6, "one of the boss's items, each as likely")
+end)
+
+test("worth: the wishlist counts, with or without Pathwise Gear", function()
+	local stub, ns = fresh({ setup = function(s) s.player.level = 20 end })
+	local L = ns.Loot
+	ok(not L.HasGear())
+	local _, ids = dungeonLoot(ns, 43)
+	L.Wish(ids[1], true)
+	local list = L.Worth()
+	eq(list[1].inst.map, 43, "Wailing Caverns first")
+	eq(list[1].wishes, 1)
+	eq(list[1].items[1].item, ids[1])
+end)
+
+test("worth: a dungeon inside the other side's capital is left out", function()
+	local side = "Alliance"
+	local _, ns = fresh({ setup = function(s) s.player.level = 15 UnitFactionGroup = function() return side, side end end })
+	local function has(map) for _, r in ipairs(ns.Loot.Worth(15)) do if r.inst.map == map then return true end end return false end
+	ok(not has(389), "no Ragefire Chasm for the Alliance")
+	side = "Horde"
+	ok(has(389), "but for the Horde")
+end)
+
+test("worth: items on their way are counted, but not forever", function()
+	local stub, ns = fresh(withGains({}, 20))
+	local _, waiting = ns.Loot.Worth()
+	ok(waiting > 0, "asked for, not here yet")
+	stub.now = stub.now + 60
+	_, waiting = ns.Loot.Worth()
+	eq(waiting, 0, "the game has none of them")
+end)
+
+test("worth: the For you page: cards, their items, and the way to the boss", function()
+	local gains = {}
+	local stub, ns = fresh(withGains(gains, 20))
+	local L, B = ns.Loot, ns.LootBrowser
+	local eid, ids = dungeonLoot(ns, 36)
+	know(stub, ids)
+	gains[ids[1]] = 12
+	SlashCmdList.PATHWISELOOT("worth")
+	eq(B.State().mode, "worth")
+	local first
+	for _, f in ipairs(stub.frames) do
+		local picks = rawget(f, "picks")
+		if picks and f.shown and f.corner.text == "BEST FOR YOU" then first = f end
+	end
+	ok(first, "a card marked as the best")
+	eq(first.name.text, "Deadmines")
+	ok(first.sub.text:find("1 upgrade", 1, true), first.sub.text)
+	ok(first.picks[1].shown, "its item as an icon")
+	first.picks[1].scripts.OnClick(first.picks[1])
+	eq(B.State().mode, "boss")
+	eq(B.State().boss, eid, "a click on the item: its boss")
+	B.Worth()
+	B.Turn(1)
+	eq(B.State().mode, "contents")
+	eq(B.State().group, "dungeon", "the arrow goes on to the dungeons")
+	B.Turn(-1)
+	eq(B.State().mode, "worth", "and back")
+end)
+
+test("worth: a word when an item you want is up for a roll, and none otherwise", function()
+	local gains = { [17076] = 9 }
+	local o = withGains(gains, 60)
+	local stub, ns = fresh(o)
+	know(stub, { 17076, 17077 })
+	local links = { [1] = "|cffa335ee|Hitem:17076::::|h[Bonereaver's Edge]|h|r", [2] = "|cffa335ee|Hitem:17077::::|h[Something]|h|r" }
+	GetLootRollItemLink = nil
+	C_TooltipInfo = { GetLootRollItem = function(id) return { hyperlink = links[id], id = tonumber(links[id]:match("item:(%d+)")) } end }
+	local n = #stub.printed
+	stub.fire("START_LOOT_ROLL", 2, 60000)
+	eq(#stub.printed, n, "nothing for an item you do not want")
+	stub.fire("START_LOOT_ROLL", 1, 60000)
+	ok(lastPrint(stub):find("up for a roll: an upgrade, +9.0% (Head)", 1, true), lastPrint(stub))
+	ns.Loot.Wish(17077, true)
+	stub.fire("START_LOOT_ROLL", 2, 60000)
+	ok(lastPrint(stub):find("on your wishlist", 1, true), lastPrint(stub))
+	n = #stub.printed
+	ns.Set("loot.rolls", false)
+	stub.fire("START_LOOT_ROLL", 1, 60000)
+	eq(#stub.printed, n, "quiet with the setting off")
+	-- A client with only the older function.
+	ns.Set("loot.rolls", true)
+	C_TooltipInfo = nil
+	GetLootRollItemLink = function(id) return links[id] end
+	stub.fire("START_LOOT_ROLL", 1, 60000)
+	eq(#stub.printed, n + 1, "the older function works too")
+	GetLootRollItemLink = nil
 end)
 
 ---------------------------------------------------------------------------

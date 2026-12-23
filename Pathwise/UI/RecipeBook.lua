@@ -57,11 +57,14 @@ local COLOR_WORD = { red = "can't learn yet", orange = "orange", yellow = "yello
 
 -- What the book shows: the profession, the way (path), the chapter and the
 -- step whose page is open (nil: the chapter's cards).
-local state = { key = nil, path = nil, chapter = nil, step = nil }
+-- `view` is the page set: "guide" (this file), or one of Book.Views
+-- (UI/Workshop.lua): "plan" and "all".
+local state = { key = nil, path = nil, chapter = nil, step = nil, view = "guide" }
 Book.state = state
 
 local W = {} -- the window's frames
 Book.frames = W
+Book.Views = {} -- [view] = { draw, turn, chapter, hide } (UI/Workshop.lua)
 
 ---------------------------------------------------------------------------
 -- Small builders
@@ -243,6 +246,11 @@ local function linkRow(y, x, width, text, hint, onClick)
 	return y + 30
 end
 
+-- For the other page sets (UI/Workshop.lua).
+Book.kit = { paint = paint, textColor = textColor, edges = edges, paintEdges = paintEdges, iconFrame = iconFrame,
+	pool = pool, releaseAll = releaseAll, line = line, linkRow = linkRow, DIFF = DIFF, QUESTION = QUESTION,
+	PAD = PAD, FOOT_H = FOOT_H, CARD_H = CARD_H, CARD_GAP = CARD_GAP, CARD_MIN_W = CARD_MIN_W }
+
 ---------------------------------------------------------------------------
 -- Building the window
 ---------------------------------------------------------------------------
@@ -317,6 +325,8 @@ local function buildChapter(i)
 	b.range:SetPoint("TOPRIGHT", b.name, "BOTTOMRIGHT", 0, -2)
 	b.range:SetWordWrap(false)
 	b:SetScript("OnClick", function()
+		local view = Book.Views[state.view]
+		if view and view.chapter then return view.chapter(i) end
 		state.chapter, state.step = i, nil
 		W.scroll:SetVerticalScroll(0)
 		draw()
@@ -516,6 +526,19 @@ local function build()
 	W.label:SetWordWrap(false)
 	W.close = T.IconButton(f, "close", "Close", function() Book.Close() end)
 	W.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -7)
+	-- The page sets: the guide, your plan, every recipe.
+	W.views = {}
+	for i, v in ipairs({ { "guide", "Guide" }, { "plan", "Your plan" }, { "all", "All recipes" } }) do
+		local b = CreateFrame("Button", nil, f)
+		T.Panel(b, "bg2", false)
+		b.key = v[1]
+		b.pwText = T.Text(b, "button", "text2")
+		b.pwText:SetPoint("CENTER")
+		b.pwText:SetText(v[2])
+		b:SetHeight(22)
+		b:SetScript("OnClick", function() Book.View(b.key) end)
+		W.views[i] = b
+	end
 	W.headerLine = T.Divider(f)
 	W.headerLine:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -HEADER_H)
 	W.headerLine:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -HEADER_H)
@@ -570,6 +593,7 @@ local function build()
 	child:SetSize(1, 1)
 	scroll:SetScrollChild(child)
 	scroll:SetScript("OnMouseWheel", function(self, delta)
+		if Book.WheelTurns(delta) then return end
 		local v = max(0, min(W.range or 0, (self:GetVerticalScroll() or 0) - delta * 40))
 		self:SetVerticalScroll(v)
 		Book.PaintThumb()
@@ -620,6 +644,14 @@ function layout()
 	local y = HEADER_H + 12
 	local s = tabSize(fw)
 	W.tabSize = s
+	local prev = W.close
+	for i = #W.views, 1, -1 do
+		local b = W.views[i]
+		b:SetWidth((b.pwText:GetStringWidth() or 50) + 18)
+		b:ClearAllPoints()
+		b:SetPoint("RIGHT", prev, "LEFT", i == #W.views and -8 or -3, 0)
+		prev = b
+	end
 	local x = PAD
 	for i, b in ipairs(W.tabs) do
 		b:ClearAllPoints()
@@ -692,6 +724,15 @@ end
 ---------------------------------------------------------------------------
 -- Drawing
 ---------------------------------------------------------------------------
+
+-- The page is `h` tall: the scroll's reach and its thumb.
+function Book.Fit(h)
+	W.child:SetSize(W.pageW, max(1, h))
+	W.range = max(0, h - W.viewH)
+	W.scroll:SetVerticalScroll(min(W.scroll:GetVerticalScroll() or 0, W.range))
+	W.scroll:EnableMouseWheel(W.range > 0)
+	Book.PaintThumb()
+end
 
 local function drawHeader(prof, rank, cap)
 	W.title:SetText(prof.name)
@@ -913,6 +954,8 @@ local function diffBar(y, x, w, spell, rank)
 	return y + 26
 end
 
+Book.kit.diffBar, Book.kit.placeScroll = diffBar, placeScroll
+
 -- A step's page: each craft with its icon, materials, colours and recipe
 -- sources; for gathering, the nodes, zones and mobs.
 local function drawStep(list, i, ch, rank)
@@ -1004,6 +1047,15 @@ local function drawStep(list, i, ch, rank)
 	return y
 end
 
+-- The footer's right side: the page and its arrows.
+function Book.Arrows(label, canBack, canOn)
+	W.page:SetText(label)
+	W.prev:SetEnabled(canBack)
+	W.prev:SetAlpha(canBack and 1 or 0.35)
+	W.next:SetEnabled(canOn)
+	W.next:SetAlpha(canOn and 1 or 0.35)
+end
+
 local function drawFooter(b, label, canBack, canOn)
 	local paths = ns.RecipeBook.Paths(b)
 	for _, w in ipairs(W.ways) do w:Hide() end
@@ -1030,11 +1082,7 @@ local function drawFooter(b, label, canBack, canOn)
 			prev = w
 		end
 	end
-	W.page:SetText(label)
-	W.prev:SetEnabled(canBack)
-	W.prev:SetAlpha(canBack and 1 or 0.35)
-	W.next:SetEnabled(canOn)
-	W.next:SetAlpha(canOn and 1 or 0.35)
+	Book.Arrows(label, canBack, canOn)
 end
 
 function draw()
@@ -1051,6 +1099,23 @@ function draw()
 
 	Book.PaintTabs()
 	drawHeader(prof, rank, cap)
+	local view = Book.Views[state.view]
+	if view and not Book.Has(state.view, prof) then state.view, view = "guide", nil end
+	for _, v in ipairs(W.views) do
+		local on, has = v.key == state.view, Book.Has(v.key, prof)
+		v:SetEnabled(has)
+		v:SetAlpha(has and 1 or 0.35)
+		paint(v.pwGround, on and "accent" or "bg2")
+		textColor(v.pwText, on and "bg" or "text2")
+	end
+	for _, v in pairs(Book.Views) do if v ~= view and v.hide then v.hide() end end
+	if view then
+		drawChapters(chapters, rank)
+		W.train:Hide()
+		W.wayLabel:Hide()
+		for _, w in ipairs(W.ways) do w:Hide() end
+		return view.draw(prof, rank, cap, chapters)
+	end
 	drawChapters(chapters, rank)
 	local stripH = state.step and 0 or drawTrain(b, ch, rank, cap)
 	if state.step then W.train:Hide() end
@@ -1065,17 +1130,25 @@ function draw()
 		h = drawCards(b, list, ch, rank)
 		drawFooter(b, (ns.L("Page %d / %d")):format(state.chapter, #chapters), state.chapter > 1, state.chapter < #chapters)
 	end
-	W.child:SetSize(W.pageW, max(1, h))
-	W.range = max(0, h - W.viewH)
-	W.scroll:SetVerticalScroll(min(W.scroll:GetVerticalScroll() or 0, W.range))
-	W.scroll:EnableMouseWheel(W.range > 0)
-	Book.PaintThumb()
+	Book.Fit(h)
 end
 Book.Draw = function() draw() end
 
 ---------------------------------------------------------------------------
 -- Opening, turning pages, closing
 ---------------------------------------------------------------------------
+
+-- Does a profession have a page set? A plan and the recipes are for crafts.
+function Book.Has(view, prof)
+	return view == "guide" or (Book.Views[view] ~= nil and prof.kind == "craft")
+end
+
+-- Shows a page set: "guide", "plan" or "all".
+function Book.View(view)
+	state.view, state.step, state.recipe = view, nil, nil
+	if W.scroll then W.scroll:SetVerticalScroll(0) end
+	draw()
+end
 
 -- The profession to open on: the one asked for, the one last open, else
 -- the first you have.
@@ -1088,9 +1161,13 @@ local function pick(key)
 	return ns.Professions.LIST[1].key
 end
 
-function Book.Open(key)
+function Book.Open(key, view)
 	key = pick(key)
-	if state.key ~= key then state.key, state.path, state.chapter, state.step = key, nil, nil, nil end
+	if view then state.view = view end
+	if state.key ~= key then
+		state.key, state.path, state.chapter, state.step = key, nil, nil, nil
+		state.goal, state.recipe, state.page = nil, nil, nil
+	end
 	if not W.frame then build() end
 	W.frame:Show()
 	layout()
@@ -1102,6 +1179,8 @@ end
 function Book.Turn(delta)
 	local b = book()
 	if not b then return end
+	local view = Book.Views[state.view]
+	if view then return view.turn(delta) end
 	if state.step then
 		local list = steps(b)
 		local i = state.step + delta
@@ -1124,7 +1203,7 @@ function Book.Shown() return W.frame ~= nil and W.frame:IsShown() end
 ns.On("FONTS_READY", function() if Book.Shown() then draw() end end)
 
 -- The names the rest of the addon calls.
-function Panels.OpenRecipeBook(key) Book.Open(key) end
+function Panels.OpenRecipeBook(key, view) Book.Open(key, view) end
 function Panels.RefreshRecipeBook() draw() end
 function Panels.CloseRecipeBook() Book.Close() end
 function Panels.RecipeBookShown() return Book.Shown() end

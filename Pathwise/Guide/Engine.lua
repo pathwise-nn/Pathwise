@@ -1690,7 +1690,7 @@ function Engine.Alternatives(limit)
 	for id, q in pairs(Q.Data.quests) do
 		local level, minLevel = q[2] or 0, q[3] or 0
 		if level >= player.level - 2 and level <= player.level + 3 and minLevel <= player.level
-			and not inRoute[id] and not q[16] and not skipped(id) and Q.ForPlayer(id, player) then
+			and not inRoute[id] and not q[16] and not skipped(id) and Q.InGame(id) and Q.ForPlayer(id, player) then
 			local giver = Q.Giver(id, from)
 			if giver and giver.map == from.map and not Q.Done(id) and not Q.OnQuest(id)
 				and Q.PrereqsMet(id) and not Q.Closed(id) then

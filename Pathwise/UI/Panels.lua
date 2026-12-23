@@ -1123,7 +1123,7 @@ function builders.dungeons()
 		showAllDungeons = not showAllDungeons
 		Panels.Refresh()
 	end }
-	rows[#rows + 1] = { "text", "Levels are those of the monsters inside, from QuestieDB's data: an estimate.", "muted" }
+	rows[#rows + 1] = { "text", "Levels are the game's own, from its Group Finder. Where it names none, they are those of the monsters inside.", "muted" }
 	rows[#rows + 1] = { "buttons", { { "Close", "default", Panels.Close } } }
 	return rows
 end
@@ -1137,6 +1137,7 @@ function builders.dungeon()
 		{ "title", d.name },
 		{ "text", (ns.L("Levels %d-%d%s")):format(d.low, d.high, d.levelsFrom == "quests" and " (from its quests)" or "") },
 	}
+	for _, p in ipairs(d.parts or {}) do rows[#rows + 1] = { "text", (ns.L("%s: levels %d-%d")):format(p[1], p[2], p[3]), "text2" } end
 	local e = Dg.Entrance(d.id)
 	if e then
 		local zone = ns.Compat.MapName(e.map) or (ns.L("map ") .. e.map)

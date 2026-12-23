@@ -297,6 +297,171 @@ local function card(rows, title, corner)
 	end
 end
 
+-- The planner: only these pieces exist, so the sums can be checked by hand.
+local function onlyThese(stub, gearRows, info)
+	local G = Pathwise.Suite.Data.gear
+	for id in pairs(G) do G[id] = nil end
+	for id, r in pairs(gearRows) do G[id] = r end
+	for id, d in pairs(info or {}) do stub.itemInfo[id], stub.itemStats[id] = d[1], d[2] end
+end
+local function slotRow(plan, slot) for _, r in ipairs(plan.slots) do if r.slot == slot then return r end end end
+
+test("gear plan: the whole character against the best, and how close it is", function()
+	local stub, ns, g = gear()
+	onlyThese(stub, { [102] = { 13, 18, 4, 1, nil, nil, nil, true }, [107] = { 30, 25, 4, 1, nil, nil, nil, true } })
+	g.Best.Clear()
+	local plan = g.Plan.Build()
+	eq(plan.level, 20)
+	eq(#plan.slots, #g.Best.ORDER, "every slot of the character")
+	local head = slotRow(plan, 1)
+	eq(head.state, "get")
+	eq(head.best.id, 102)
+	local worn, best = g.Gear.Score("item:101"), g.Gear.Score("item:102")
+	near(head.gain, best - worn, 1e-9)
+	near(plan.share, worn / best, 1e-9, "what you wear against the best")
+	eq(slotRow(plan, 5).state, "empty", "nothing known for the chest")
+	-- By 60: the hood for level 30, which you cannot wear yet.
+	g.Set("gear.planFor", 60)
+	plan = g.Plan.Build()
+	eq(plan.level, 60)
+	eq(slotRow(plan, 1).best.id, 107)
+	eq(slotRow(plan, 1).state, "later")
+	-- Wearing the best: nothing to get.
+	g.Set("gear.planFor", 0)
+	stub.equipped[1] = 102
+	g.Gear.Clear() g.Best.Clear()
+	plan = g.Plan.Build()
+	eq(slotRow(plan, 1).state, "best")
+	near(plan.share, 1, 1e-9)
+	eq(#plan.stops, 0)
+	-- In the bags: put it on, no trip needed.
+	stub.equipped[1], stub.items[102] = 101, 1
+	g.Gear.Clear() g.Best.Clear()
+	plan = g.Plan.Build()
+	eq(slotRow(plan, 1).state, "have")
+	eq(#plan.stops, 0)
+end)
+
+test("gear plan: rings keep their place, and the best replaces the weaker one", function()
+	local stub, ns, g = gear(function(stub)
+		local function ring(int) return { { "Ring " .. int, 2, 18, 40, 4, 0, "INVTYPE_FINGER", 13 }, { [INT] = int } } end
+		for id, int in pairs({ [120] = 9, [121] = 6, [122] = 3, [123] = 1 }) do local r = ring(int) stub.itemInfo[id], stub.itemStats[id] = r[1], r[2] end
+	end)
+	local W = { 13, 18, 4, 0, nil, nil, nil, true }
+	onlyThese(stub, { [120] = W, [121] = W, [122] = W })
+	-- The second best is worn in the second slot: it stays there.
+	stub.equipped[11], stub.equipped[12] = 123, 121
+	g.Gear.Clear() g.Best.Clear()
+	local plan = g.Plan.Build()
+	eq(slotRow(plan, 12).state, "best")
+	eq(slotRow(plan, 11).best.id, 120)
+	-- The best worn in the second slot: the next one goes to the first.
+	stub.equipped[12] = 120
+	g.Gear.Clear() g.Best.Clear()
+	plan = g.Plan.Build()
+	eq(slotRow(plan, 12).state, "best")
+	eq(slotRow(plan, 11).best.id, 121)
+	-- Neither worn: the best against the weaker ring.
+	stub.equipped[11], stub.equipped[12] = 122, 123
+	g.Gear.Clear() g.Best.Clear()
+	plan = g.Plan.Build()
+	eq(slotRow(plan, 12).best.id, 120)
+	eq(slotRow(plan, 11).best.id, 121)
+end)
+
+test("gear plan: a two-hander counts against both hands", function()
+	local stub, ns, g = gear(function(stub) stub.equipped[16] = 104 end)
+	onlyThese(stub, { [105] = { 15, 22, 2, 10, nil, nil, nil, true } })
+	g.Best.Clear()
+	local plan = g.Plan.Build()
+	local main = slotRow(plan, 16)
+	eq(main.best.id, 105)
+	eq(main.slotName, "Two-hand")
+	near(main.gain, g.Gear.Score("item:105") - g.Gear.Score("item:104"), 1e-9)
+	eq(slotRow(plan, 17).state, "none", "no off hand with it")
+	-- Holding the two-hander, a weaker dagger is no upgrade.
+	stub.equipped[16] = 105
+	onlyThese(stub, { [104] = { 14, 20, 2, 15, nil, nil, nil, true } })
+	g.Gear.Clear() g.Best.Clear()
+	plan = g.Plan.Build()
+	eq(slotRow(plan, 16).state, "best")
+	near(plan.share, 1, 1e-9)
+end)
+
+test("gear plan: where to go, sure things first, and one click tracks it all", function()
+	local stub, ns, g = gear(function(stub)
+		stub.itemInfo[130], stub.itemStats[130] = { "Traveler's Sash", 2, 18, 30, 4, 1, "INVTYPE_WAIST", 13 }, { [INT] = 4 }
+		stub.itemInfo[131], stub.itemStats[131] = { "Traveler's Cloak", 2, 18, 30, 4, 1, "INVTYPE_CLOAK", 13 }, { [INT] = 3 }
+	end)
+	local D = Pathwise.Suite.Data
+	-- A vendor with a place on a map, for both sides.
+	local vendor, map
+	local ids = {}
+	for id, n in pairs(D.npcs) do if n[4] == "AH" and n[5] and next(n[5]) then ids[#ids + 1] = id end end
+	table.sort(ids)
+	vendor = ids[1]
+	map = next(D.npcs[vendor][5])
+	onlyThese(stub, { [102] = { 13, 18, 4, 1, nil, nil, nil, true }, [130] = { 13, 18, 4, 1, nil, nil, { vendor } }, [131] = { 13, 18, 4, 1, nil, nil, { vendor } } })
+	g.Best.Clear()
+	local plan = g.Plan.Build()
+	eq(#plan.stops, 2, "the vendor, and world drops")
+	local first = plan.stops[1]
+	eq(#first.items, 2, "both pieces at one stop")
+	eq(first.items[1].best.id, 130, "the bigger gain first")
+	eq(first.what, "2 from vendors")
+	eq(plan.stops[2].key, "world", "luck comes after")
+	ok(g.Plan.Go(first), "the way is shown")
+	ok(g.Hunts.IsTracked(130) and g.Hunts.IsTracked(131), "and both are tracked")
+	ok(lastPrint(stub):find("tracking 2 pieces from", 1, true), lastPrint(stub))
+end)
+
+test("gear plan page: the meter, the stops and a card per slot", function()
+	local stub, ns, g = gear()
+	onlyThese(stub, { [102] = { 13, 18, 4, 1, nil, nil, nil, true } })
+	g.Best.Clear()
+	SlashCmdList.PATHWISEGEAR("plan")
+	eq(g.Config.Current(), "plan")
+	local rows = page(g, "plan")
+	local meter = row(rows, "meter", "level 20")
+	ok(meter and meter[3] > 0 and meter[3] < 1, "part of the way")
+	local hood
+	local halves = 0
+	for _, r in ipairs(rows) do
+		if r[1] == "item" and r[3].half then
+			halves = halves + 1
+			if r[3].title == "Glyphed Hood" then hood = r end
+		end
+	end
+	eq(halves, #g.Best.ORDER, "a card per slot")
+	ok(hood and hood[3].mark == false, "the diamond is there, unlit")
+	hood[3].onMark()
+	ok(g.Hunts.IsTracked(102), "the diamond tracks it")
+	hood[3].onClick("LeftButton")
+	eq(g.Config.Current(), "hunts", "a click opens the slot's own list")
+	eq(g.Hunts.slot, 1)
+	-- Two cards share a row: the same height, side by side.
+	g.Config.Show("plan")
+	local cards = {}
+	for _, f in ipairs(stub.frames) do
+		local c = rawget(f, "pwCard")
+		if c and c.half and f.shown and f.points[1] then cards[#cards + 1] = f end
+	end
+	ok(#cards >= 2)
+	local a, b = cards[1].points[1], cards[2].points[1]
+	eq(a[5], b[5], "on one line")
+	ok(b[4] > a[4], "the second to the right")
+end)
+
+test("gear: an item the game never sends stops counting as loading", function()
+	local stub, ns, g = gear()
+	onlyThese(stub, { [990100] = { 13, 18, 4, 1, nil, nil, nil, true } })
+	g.Best.Clear()
+	eq(select(2, g.Best.List()), 1)
+	stub.now = stub.now + 120
+	g.Best.Clear()
+	eq(select(2, g.Best.List()), 0)
+end)
+
 test("gear hunts: one slot's best, ranked, with two-handers in the main hand", function()
 	local stub, ns, g = gear()
 	withGear(stub)

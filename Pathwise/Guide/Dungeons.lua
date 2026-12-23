@@ -8,8 +8,9 @@
 --   Dungeons.Entrance(id)          the nearest entrance: { map, x, y, unverified }
 --   Dungeons.GuideTo(id)           the arrow to that entrance
 --
--- Level ranges are the levels of the monsters inside (or, for the instances
--- Forever added, of their quests): estimates from the data, said so where shown.
+-- Level ranges are Blizzard's own, from the game's Group Finder, wing by wing
+-- where it has wings (levelsFrom "client", `parts`). An instance it does not
+-- list has the levels of the monsters inside, or of its quests: estimates.
 
 local ADDON, ns = ...
 local Q, C = ns.Quests, ns.Compat
@@ -26,7 +27,7 @@ function Dg.All()
 	for id, d in pairs(data()) do
 		list[#list + 1] = {
 			id = id, name = d.name, low = d.levels[1], high = d.levels[2], raid = d.raid,
-			levelsFrom = d.levelsFrom, entrances = d.entrances or {}, quests = d.quests or {},
+			levelsFrom = d.levelsFrom, parts = d.parts, entrances = d.entrances or {}, quests = d.quests or {},
 		}
 	end
 	table.sort(list, function(a, b)
@@ -72,7 +73,7 @@ function Dg.Quests(id)
 	for _, q in ipairs(d.quests) do
 		local gs = giverSide(q)
 		local sideOk = not gs or gs == "AH" or not side or gs == side
-		if sideOk and Q.ForPlayer(q, p) and not Q.Special(q) and not Q.Closed(q) then
+		if sideOk and Q.ForPlayer(q, p) and not Q.Special(q) and Q.InGame(q) and not Q.Closed(q) then
 			local status
 			if Q.Done(q) then status = "done"
 			elseif Q.OnQuest(q) then status = Q.Ready(q) and "ready" or "log"

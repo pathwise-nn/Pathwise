@@ -13,6 +13,11 @@ ns.Commands["search"] = function(rest)
 	B.Show()
 	B.Search(rest)
 end
+-- What is worth running at your level.
+ns.Commands["worth"] = function()
+	B.Show()
+	B.Worth()
+end
 -- The drops you saw that the data lacks: the options page has them to copy.
 ns.Commands["export"] = function()
 	local text, bosses, drops = L.Report()
@@ -24,7 +29,7 @@ ns.Commands["export"] = function()
 	ns.Config.Show("loot")
 end
 ns.Commands["help"] = function()
-	ns.Print(ns.ID.slash[1] .. ": the loot browser.  " .. ns.ID.slash[1] .. " search <words>: find an item.  " .. ns.ID.slash[1] .. " export: the drops you saw that Pathwise lacks, to send in.  " .. ns.ID.slash[1] .. " options: settings.  " .. ns.ID.slash[1] .. " move: move mode.")
+	ns.Print(ns.ID.slash[1] .. ": the loot browser.  " .. ns.ID.slash[1] .. " search <words>: find an item.  " .. ns.ID.slash[1] .. " worth: the dungeons worth running for you.  " .. ns.ID.slash[1] .. " export: the drops you saw that Pathwise lacks, to send in.  " .. ns.ID.slash[1] .. " options: settings.  " .. ns.ID.slash[1] .. " move: move mode.")
 end
 
 ---------------------------------------------------------------------------

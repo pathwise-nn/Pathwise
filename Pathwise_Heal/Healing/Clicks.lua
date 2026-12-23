@@ -57,7 +57,8 @@ C.TRINKET_SLOT = { [C.TRINKET1] = 13, [C.TRINKET2] = 14 }
 --   buttons 4 and 5 the spec's own spells.
 -- Classic's spell names, plus what Forever adds (Penance, Prayer of Mending,
 -- Binding Heal, Riptide, Wild Growth, Oath of Light) as Forever's class
--- previews name them: NOT yet checked in game. A name the game doesn't know
+-- previews name them. Every name is a spell in the live client's own tables
+-- (SpellName, 1.60.1.71619); NOT yet checked in game. A name the game doesn't know
 -- is simply skipped, so a wrong one never casts anything; a talent you have
 -- not learned leaves its click empty until you learn it (C.Refresh).
 local T_, M_ = "@target", "@menu"

@@ -3,7 +3,7 @@
 -- Where each fact comes from:
 --   * Encounter ids and boss names: Forever's own client table DungeonEncounter
 --     (wago.tools, product wowf, build 1.60.1.70532; every id and boss name
---     checked again on build 1.60.1.71542). These are the ids
+--     checked again on build 1.60.1.71619). These are the ids
 --     ENCOUNTER_START sends.
 --   * Spell ids and timer windows: the cmangos mangos-classic boss scripts
 --     (GPL-2.0-or-later; commit cc34343b, src/game/AI/ScriptDevAI/scripts/),
@@ -30,7 +30,7 @@ local D = {}
 ns.EncounterData = D
 
 D.SOURCE_CMANGOS = "cmangos mangos-classic boss script (GPL-2.0-or-later), commit cc34343b"
-D.SOURCE_FOREVER = "Forever's DungeonEncounter table, build 1.60.1.71542"
+D.SOURCE_FOREVER = "Forever's DungeonEncounter table, build 1.60.1.71619"
 
 -- The raids, in the order Forever's table lists their bosses.
 D.RAIDS = {

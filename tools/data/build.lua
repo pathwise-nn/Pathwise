@@ -378,6 +378,44 @@ for id, q in pairs(db.Quest) do
 	end
 end
 
+-- What the Forever client's own tables say (data/client.lua, made by
+-- tools/data/client.js): the levels Blizzard gives each dungeon and every
+-- quest id the client knows.
+local client = dofile("data/client.lua")
+
+-- Quests the data has but nobody can take in Forever: left in the data (a
+-- quest log that has one still shows it), never suggested. One is closed when
+--   * the client has no such quest (QuestV2; it lists only quests that count
+--     as done once, so repeatable and event quests are left alone), or
+--   * its name says so (<NYI>, <UNUSED>, REUSE), or
+--   * it is one of Season of Discovery's Nightmare Incursion missions,
+-- and no player has ever handed it in (QuestieDB's quest XP, measured from
+-- players' own trace files).
+local measured = {}
+do
+	modules.QuestXP = { db = {} }
+	run("support/Forever/QuestXP/xpDB-traces.lua", env({ QuestieLoader = Loader }))
+	measured = modules.QuestXP.db
+end
+-- Taken by players in Forever, though the rule would close it: Veenix's
+-- lockpicks for the Horn of Xelthos (the route is players' own reports; the
+-- quest can be done again, which the data does not say).
+local TAKEN = { [78270] = true }
+local closed, nClosed = {}, 0
+do
+	local known = {}
+	for i = 1, #client.quests, 2 do for id = client.quests[i], client.quests[i + 1] do known[id] = true end end
+	for id, q in pairs(quests) do
+		local name = q[1]
+		local dead = (not q[16] and not known[id]) or name:find("<NYI>") or name:find("<UNUSED>") or name:find("^REUSE")
+			or name:find("^%a+ Mission [IVX]+: ")
+		if dead and not measured[id] and not TAKEN[id] then closed[id] = true nClosed = nClosed + 1 end
+		-- The level players' logs showed wins over the older one.
+		if measured[id] and q[2] > 0 and measured[id][1] > 0 then q[2] = measured[id][1] end
+	end
+	log(("%d quests nobody can take in Forever (%d of the data's quests measured by players)"):format(nClosed, (function() local n = 0 for id in pairs(measured) do if quests[id] then n = n + 1 end end return n end)()))
+end
+
 -- Items an objective needs: where they drop.
 local items = {}
 for id in pairs(itemsUsed) do
@@ -405,6 +443,10 @@ for id, it in pairs(db.Item) do
 		local class, req = it[IK.class], it[IK.requiredLevel] or 0
 		if (class == 2 or class == 4) and req <= 60 then
 			local quests = ids(it[IK.questRewards])
+			if quests then
+				for i = #quests, 1, -1 do if closed[quests[i]] then table.remove(quests, i) end end
+				if #quests == 0 then quests = nil end
+			end
 			local drops = ids(it[IK.npcDrops])
 			local vendors = ids(it[IK.vendors])
 			if quests or drops or vendors then
@@ -490,7 +532,7 @@ end
 -- guides name, found by name (an NPC QuestieDB does not know, such as many
 -- of Forever's new ones, keeps its name and no id); the quests by name; the
 -- mobs to skin.
---   recipebook = { books, spells, items, sources = { [recipeItem] = { vendors, drops, quests, worldDrop } }, zones }
+--   recipebook = { books, spells, all, items, sources = { [recipeItem] = { vendors, drops, quests, worldDrop } }, zones }
 local recipebook
 do
 	local f = io.open("data/recipebook.lua", "rb")
@@ -559,11 +601,15 @@ do
 		end
 		-- Where each recipe item comes from.
 		local sources = {}
-		for _, s in pairs(R.spells) do
-			for _, it in ipairs(s[8] or {}) do
+		local function sourceOf(it, always)
 				local q = db.Item[it]
 				if type(q) == "table" and not sources[it] then
 					local vendors, drops, quests = ids(q[IK.vendors]), ids(q[IK.npcDrops]), ids(q[IK.questRewards])
+					if quests then
+						for i = #quests, 1, -1 do if closed[quests[i]] then table.remove(quests, i) end end
+						if #quests == 0 then quests = nil end
+					end
+					if not (always or vendors or drops or quests) then return end
 					local world = drops and #drops > MAX_DROPS or nil
 					if world then drops = nil end
 					if vendors then while #vendors > 6 do table.remove(vendors) end for _, n in ipairs(vendors) do npcsUsed[n] = true end end
@@ -571,8 +617,21 @@ do
 					if quests then while #quests > 3 do table.remove(quests) end end
 					sources[it] = { vendors = vendors, drops = drops, quests = quests, worldDrop = world }
 				end
-			end
 		end
+		for _, s in pairs(R.spells) do for _, it in ipairs(s[8] or {}) do sourceOf(it, true) end end
+		-- Every other recipe. A Season of Discovery one stays only when
+		-- something in Forever gives its recipe item.
+		local nAll, nLeft = 0, 0
+		for id, text in pairs(R.all) do
+			local any = false
+			for it in text:match("|([^|]*)$"):gmatch("%d+") do
+				it = tonumber(it)
+				sourceOf(it)
+				any = any or sources[it] ~= nil
+			end
+			if id >= 400000 and id < 1000000 and not any then R.all[id] = nil nLeft = nLeft + 1 else nAll = nAll + 1 end
+		end
+		log(("recipes for the workshop: %d more than the plans use; %d Season of Discovery ones nothing gives left out"):format(nAll, nLeft))
 		-- Recipe vendors a guide names that QuestieDB does not list for the item.
 		for _, b in ipairs(books) do
 			for _, row in ipairs(b.sellers or {}) do
@@ -593,7 +652,30 @@ do
 		for id, name in pairs(R.items) do
 			if name == false and type(db.Item[id]) == "table" then R.items[id] = db.Item[id][IK.name] end
 		end
-		recipebook = { build = R.build, books = books, spells = R.spells, items = R.items, sources = sources, zones = R.zones }
+		-- Vendors of the materials: thread, vials, salt and other goods many
+		-- vendors keep. One a few vendors have in small numbers is not listed.
+		local SHOP_MIN = 15
+		local shop, nShop = {}, 0
+		local function sold(it)
+			if shop[it] ~= nil then return end
+			local q = db.Item[it]
+			local vendors = type(q) == "table" and ids(q[IK.vendors])
+			shop[it] = false
+			if vendors and #vendors >= SHOP_MIN then
+				table.sort(vendors)
+				for _, n in ipairs(vendors) do npcsUsed[n] = true end
+				shop[it] = table.concat(vendors, ",")
+				nShop = nShop + 1
+			end
+		end
+		for _, s in pairs(R.spells) do for _, r in ipairs(s[7] or {}) do sold(r[1]) end end
+		for _, text in pairs(R.all) do
+			for it in text:match("|([^|]*)|[^|]*$"):gmatch("(%d+):") do sold(tonumber(it)) end
+		end
+		for it, v in pairs(shop) do if not v then shop[it] = nil end end
+		log(("materials vendors keep: %d"):format(nShop))
+		recipebook = { build = R.build, books = books, spells = R.spells, all = R.all, items = R.items,
+			price = R.price, rough = R.rough, shop = shop, waits = R.waits, swaps = R.swaps, special = R.special, makes = R.makes, sources = sources, zones = R.zones }
 		local n = 0
 		for _ in pairs(sources) do n = n + 1 end
 		log(("recipe book: %d professions, %d recipe items with a source, %d named NPCs found, %d not in QuestieDB"):format(#books, n, found, missing))
@@ -676,7 +758,7 @@ end
 local byZone = {}
 for id, q in pairs(quests) do
 	local level, map = q[2], q[6]
-	if level and level > 0 and map and q[7] and not q[16] then
+	if level and level > 0 and map and q[7] and not q[16] and not closed[id] then
 		local npc = npcs[q[7][1]]
 		local sp = npc and npc[5]
 		if sp and sp[map] then
@@ -773,6 +855,14 @@ do
 			for _, alt in ipairs(QUEST_AREAS[area] or {}) do g.questAreas[alt] = true end
 		end
 	end
+	-- The levels Blizzard's own Group Finder gives an instance (data/client.lua),
+	-- by the area QuestieDB places its map at: used before any estimate.
+	run("support/Forever/Zones/instanceIdToAreaId.lua", env({ QuestieLoader = Loader }))
+	local official = {}
+	for map, lv in pairs(client.levels) do
+		local area = (modules.ZoneDB.instanceIdToAreaId or {})[map]
+		if area then official[area] = { lv[1], lv[2], client.parts[map] } end
+	end
 	-- Forever's raids of 9 December 2026 (Hyjal Summit, The Barrow Deeps): the
 	-- data has their entrances and monsters, but not the monsters' levels. They
 	-- are level-60 raids (Blizzard: "World of Warcraft: Forever Raids Now Live!").
@@ -827,6 +917,10 @@ do
 			lo, hi, from = 60, 60, "bosses"
 		end
 		if lo and #g.entrances > 0 then
+			local parts
+			for area in pairs(g.areas) do
+				if official[area] then lo, hi, from, parts = official[area][1], official[area][2], from == "bosses" and from or "client", official[area][3] end
+			end
 			for area in pairs(g.areas) do dungeonOfArea[area] = g.id end
 			table.sort(g.entrances, function(a, b)
 				if (a[4] and 1 or 0) ~= (b[4] and 1 or 0) then return not a[4] end
@@ -837,7 +931,7 @@ do
 			for _, e in ipairs(g.entrances) do if not e[4] then all = false end end
 			dungeons[g.id] = {
 				name = g.name, levels = { lo, hi }, levelsFrom = from, quests = #qs > 0 and qs or nil,
-				raid = (bosses >= 3 or from == "bosses") or nil, entrances = g.entrances, monsters = hostile,
+				parts = parts, raid = (bosses >= 3 or from == "bosses") or nil, entrances = g.entrances, monsters = hostile,
 				unverified = all or nil,
 			}
 		end
@@ -858,8 +952,7 @@ end
 -- tools/data/loot.lua (Pathwise Loot) reads the corrected data from here:
 -- with PATHWISE_DATA_ONLY set, nothing is written.
 if PATHWISE_DATA_ONLY then
-	-- Instance map id -> area id (the client names no area for its newest raids).
-	run("support/Forever/Zones/instanceIdToAreaId.lua", env({ QuestieLoader = Loader }))
+	-- areaOfInstance: map id -> area id (the client names no area for its newest raids).
 	return { db = db, npcKeys = NK, itemKeys = IK, dungeons = dungeons, dungeonOfArea = dungeonOfArea,
 		areaOfInstance = modules.ZoneDB.instanceIdToAreaId or {} }
 end
@@ -956,7 +1049,15 @@ section("gather", gather)
 f:write("-- gear[id] = { requiredLevel, itemLevel, class, subClass, rewardQuests, dropNpcs, vendors, worldDrop, dungeon,\n")
 f:write("--   craft = { skillLine, skill, spell, recipeItem, sod, bindsOnPickup } }\n")
 section("gear", gear)
-f:write("-- dungeons[areaId] = { name, levels = { low, high }, levelsFrom = \"monsters\" | \"quests\" | \"bosses\", quests = { ids }, raid,\n")
+f:write("-- closed[id] = true: a quest nobody can take in Forever (tools/data/build.lua says how it is told)\n")
+do
+	local list = sortedIds(closed)
+	f:write("D.closed = {}\nfor _, id in ipairs({\n")
+	for i = 1, #list, 20 do f:write(table.concat(list, ",", i, math.min(i + 19, #list)), ",\n") end
+	f:write("}) do D.closed[id] = true end\n")
+end
+f:write("-- dungeons[areaId] = { name, levels = { low, high }, levelsFrom = \"client\" (Blizzard's Group Finder) | \"monsters\" | \"quests\" | \"bosses\",\n")
+f:write("--   parts = { { wing, low, high }, ... }, quests = { ids }, raid,\n")
 f:write("--   entrances = { { uiMap, x, y, unverified }, ... } (verified first), monsters, unverified (every entrance) }\n")
 f:write("D.dungeons = {\n")
 for _, id in ipairs(sortedIds(dungeons)) do
@@ -975,6 +1076,11 @@ f:write("}\n")
 if recipebook then
 	f:write("-- recipebook = { build, books = { per profession: key, line, source, untestedFrom, ranks, steps, ... },\n")
 	f:write("--   spells[id] = { name, skillLine, learn, yellow, grey, itemMade, reagents, recipeItems },\n")
+	f:write("--   all[id] = \"name|skillLine|learn (empty: a trainer teaches it)|yellow|grey|itemMade[:count]|reagent:count,...|recipe items\" (the rest),\n")
+	f:write("--   price[item] = \"sell:buy\" (copper for one, at a vendor), shop[item] = \"npc,npc,...\" (vendors that keep it),\n")
+	f:write("--   rough[item] = copper: a stand-in where the client has no price worth using,\n")
+	f:write("--   swaps = { spells } (leather from smaller leather: never the way to get it),\n")
+	f:write("--   waits, special = { spells } (a cooldown of an hour or more, a holiday, or no skill from it; it asks for a specialisation or a reputation), makes[spell] = count,\n")
 	f:write("--   items[id] = name, sources[recipeItem] = { vendors, drops, quests, worldDrop }, zones[uiMap] = name }\n")
 	f:write("--   ranks[i].trainers = { { name, npcId or false }, ... }; data/professions/*.json has the facts.\n")
 	f:write(("D.recipebook = { build = %q,\nbooks = {\n"):format(recipebook.build))
@@ -983,7 +1089,7 @@ if recipebook then
 		ser(b, out)
 		f:write(table.concat(out), ",\n")
 	end
-	for _, part in ipairs({ "spells", "items", "sources", "zones" }) do
+	for _, part in ipairs({ "spells", "all", "items", "price", "rough", "shop", "sources", "waits", "swaps", "special", "makes", "zones" }) do
 		f:write("},\n", part, " = {\n")
 		local t = recipebook[part]
 		for _, id in ipairs(sortedIds(t)) do

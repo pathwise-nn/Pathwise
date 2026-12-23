@@ -1,6 +1,6 @@
 {
   "name": "pathwise",
-  "version": "0.3.34",
+  "version": "0.3.35",
   "private": true,
   "description": "Pathwise: a leveling and profession companion for World of Warcraft: Forever",
   "license": "GPL-3.0-only",
@@ -27,6 +27,7 @@
     "test:fonts": "lua5.1 tests/fonts/run.lua",
     "gear:data": "lua5.1 tools/gear/data.lua",
     "loot": "node tools/data/loot.js",
+    "client": "node tools/data/client.js",
     "recipebook": "node tools/data/recipebook.js",
     "efficiency": "lua5.1 tools/routes/efficiency.lua",
     "insights": "lua5.1 tools/insights/import.lua",

@@ -21,6 +21,11 @@ data, never typed in.
    `Pathwise_Gear/Data/Gear.lua` (the tests refuse a stale copy).
 4. `npm test`, then check a few quests in game.
 
+After a new game build, first run `npm run client -- <build>` and
+`npm run recipebook -- <build>`: they write `data/client.lua` and
+`data/recipebook.lua` from Forever's client tables, and `npm run data` reads
+both.
+
 `tools/data/build.lua` runs every QuestieDB file in a sandbox that can only
 build tables (no file, OS or network access).
 
@@ -98,6 +103,20 @@ A raid whose monsters in the data are all raid bosses (above level 62:
 Onyxia's Lair, Onyxia and her whelps) is kept as a level-60 raid
 (`levelsFrom = "bosses"`); the other rules need eight monsters with levels.
 
+The levels a dungeon shows are the game's own, from its Group Finder
+(`data/client.lua`, `levelsFrom = "client"`), wings too; the rules above
+fill in only what it does not list.
+
+## Quests nobody can take
+
+QuestieDB carries quests that are not in Forever. `D.closed` lists them:
+quests the client's `QuestV2` table lacks (it holds only quests that count
+once, so repeatable and event quests are left alone), quests named `<NYI>`,
+`<UNUSED>` or REUSE, and Season of Discovery's incursion missions; never one
+a player has handed in (QuestieDB's measured quest XP). They stay in the
+data, so a quest log that has one still shows it, but nothing suggests them.
+A quest's level is the one players' logs showed, where measured.
+
 ## Pathwise Loot's data
 
 `npm run loot` builds `Pathwise_Loot/Data/Loot.lua` from the same QuestieDB
@@ -122,7 +141,7 @@ into the addon by hand:
    could not test.
 2. `npm run recipebook` (`node tools/data/recipebook.js [build]`) checks the
    JSON against the Forever client's tables (wago.tools, build
-   1.60.1.71542) and stops on any problem:
+   1.60.1.71619) and stops on any problem:
    - every spell must be a recipe of that profession (SkillLineAbility);
    - every item and zone must exist (Item, ItemSparse, UiMap);
    - for each faction, the plan must run 1-300 with no gap.
@@ -136,6 +155,24 @@ into the addon by hand:
    - the named NPCs, found by name (an NPC whose title names the
      profession comes first);
    - the quests by name, and the mobs to skin.
+
+   It also writes every other recipe of the professions (`all`), the vendor
+   price of each material, recipes that must wait (a cooldown of an hour or
+   more), that need a specialisation or a reputation, and what one craft makes.
+   `tools/data/build.lua` adds where each recipe item comes from and which
+   vendors sell a material.
+
+**Your plan and All recipes** (`Pathwise/Professions/Workshop.lua`) work from
+that. The plan picks a craft for each skill point from yours to the goal: the
+one whose materials cost least per point gained, counting what you own, what
+a crafted piece gives back, and pieces later steps need. The chance of a
+point follows the recipe's colors (orange always; yellow and green fall
+towards grey), as in the game's own rules; the exact chances are **not**
+published for Forever, so the counts are averages. Prices are the vendor's,
+else the Auction House's as you last saw it (Pathwise remembers what you
+browse; Auctionator's and TSM's are read when installed), else a rough guess
+by item level, and the page says which. A trainer's recipe is only planned
+when the guides use it or you have seen it at a trainer.
 
 When this was built, all 227 named NPCs were in QuestieDB's Forever data.
 The site's material counts matched the client's reagents in 161 of 163

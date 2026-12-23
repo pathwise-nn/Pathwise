@@ -159,6 +159,12 @@ function Q.Closed(id)
 	return false
 end
 
+-- Can anyone take it in Forever? The data keeps quests the game has not
+-- (Data.closed); one in your log or done is in the game, whatever it says.
+function Q.InGame(id)
+	return not (D.closed and D.closed[id]) or Q.OnQuest(id) or Q.Done(id)
+end
+
 -- Quests that need `id` first, as far as the data knows.
 -- prerequisite -> { follow-up, ... }, built once from the data.
 local followIndex

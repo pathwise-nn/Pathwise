@@ -129,6 +129,14 @@ test("split: on its own: Best in Slot from Gear's own data, and the game's map p
 	ok(all:find("Head:  Glyphed Hood", 1, true), all)
 	ok(all:find("a pin on your map shows where", 1, true), all)
 	ns.Config.Show("best")
+	-- The planner, too: its stops, and one click for all of one.
+	local plan = ns.Plan.Build()
+	ok(#plan.stops >= 2, "a zone and a dungeon")
+	local n = #pins
+	ok(ns.Plan.Go(plan.stops[1]), "a pin at the first stop")
+	eq(#pins, n + 1)
+	ns.Config.Show("plan")
+	eq(ns.Config.Current(), "plan")
 	-- A map the game won't pin: no pin, said so.
 	C_Map.CanSetUserWaypointOnMap = function() return false end
 	eq(ns.Best.Chase(head), false)
