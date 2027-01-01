@@ -1,9 +1,10 @@
 -- The game's own boss mod, in the Pathwise look.
 --
 -- Forever's client has Blizzard's encounter timeline (C_EncounterTimeline)
--- and encounter warnings (C_EncounterWarnings). Whether Forever's servers
--- send any events for its Classic raids is not known yet (not checked in
--- game); when they do:
+-- and encounter warnings (C_EncounterWarnings), each with a yes or no for
+-- whether it is switched on for this client (IsFeatureAvailable): the
+-- options page lists these only when it is. Whether Forever's servers send
+-- any events is not checked in game; when they do:
 --   * each timeline event becomes a bar. Its id and duration are never
 --     secret; its spell name and icon may be, and are drawn as they come.
 --   * each ENCOUNTER_WARNING is shown as a Pathwise warning. Its text is
@@ -21,6 +22,18 @@ local function enum(set, key, fallback)
 	return (e and e[key] ~= nil) and e[key] or fallback
 end
 local function TL() return C_EncounterTimeline end
+
+-- Does this client have them at all? (false only when the game says so)
+function E.HasGameTimeline() return TL() ~= nil and readable(call(TL().IsFeatureAvailable)) ~= false end
+function E.HasGameWarnings() return C_EncounterWarnings ~= nil and readable(call(C_EncounterWarnings.IsFeatureAvailable)) ~= false end
+
+-- The warning's words have places for who casts it and at whom
+-- (Blizzard_EncounterWarnings/EncounterWarnings.lua). All of it may be
+-- secret: the game's format takes that; if it won't, the words as they came.
+local function words(info)
+	local ok, text = pcall(string.format, info.text, info.casterName, info.targetName)
+	return ok and text or info.text
+end
 
 ---------------------------------------------------------------------------
 -- The game's timeline, as bars
@@ -66,7 +79,7 @@ ns.RegisterEvent("ENCOUNTER_WARNING", function(_, info)
 	if not ns.Get("enc.gameWarnings") or type(info) ~= "table" then return end
 	if readable(info.shouldShowWarning) == false then return end
 	local high = readable(info.severity) == enum("EncounterEventSeverity", "High", 2)
-	W.Show(info.text, high and "gameHigh" or "game")
+	W.Show(words(info), high and "gameHigh" or "game")
 	if readable(info.shouldPlaySound) then W.Sound() end
 end)
 

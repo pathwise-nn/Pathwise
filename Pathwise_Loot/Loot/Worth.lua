@@ -50,6 +50,7 @@ function L.Gain(item)
 	if not ns.Get("loot.gear") then return nil end
 	local known = gains[item.id]
 	if known ~= nil then return known or nil end
+	if L.Fits(item) == false then return nil end
 	local G = gear()
 	if not (G and item.cached) then return nil end
 	local ok, r = pcall(G.Compare, item.link)
@@ -127,6 +128,16 @@ function L.Worth(level)
 					end
 				end
 				if #list > 0 then row.value = row.value + gain / #list end
+			end
+			-- The rares: only what you wished for, since one may not be up.
+			local others = L.Encounter(L.OthersId(inst.map))
+			for _, entry in ipairs(others and others.loot or {}) do
+				if L.Wished(entry.id) and not seen[entry.id] then
+					seen[entry.id] = true
+					row.items[#row.items + 1] = { item = entry.id, encounter = others.id, gain = L.Gain(L.Item(entry.id)), wished = true }
+					row.wishes = row.wishes + 1
+					row.bosses[#row.bosses + 1] = #others.loot
+				end
 			end
 			table.sort(row.items, function(a, b)
 				if a.wished ~= b.wished then return a.wished end

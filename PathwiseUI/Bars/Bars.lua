@@ -101,10 +101,34 @@ local function makeBar(def)
 		b:SetAttribute("showgrid", 1)
 		-- The main bar's page, on the button itself, so it redraws at once.
 		if not def.page then b:SetAttribute("_childupdate-actionpage", [[ self:SetAttribute("actionpage", message) ]]) end
+		b.commandName = b.pwBinding -- the game's Quick Keybind mode binds this
+		B.SecretCooldowns(b)
 		bar.buttons[i] = b
 		B.Style(b)
 	end
 	return bar
+end
+
+-- In a fight Forever keeps cooldown times secret, and the button's own code
+-- (ActionButton_ApplyCooldown, running for a button an addon made) may not
+-- hand a secret to Cooldown:SetCooldown. The game gives the same cooldown as
+-- a duration object, which it takes: each cooldown asks for that when the
+-- numbers are secret.
+local DURATION = { cooldown = "GetActionCooldownDuration", chargeCooldown = "GetActionChargeDuration",
+	lossOfControlCooldown = "GetActionLossOfControlCooldownDuration" }
+function B.SecretCooldowns(b)
+	local AB = C_ActionBar
+	if type(AB) ~= "table" then return end
+	for key, name in pairs(DURATION) do
+		local cd = b[key]
+		local plain = type(cd) == "table" and cd.SetCooldown
+		if plain and cd.SetCooldownFromDurationObject and AB[name] then
+			cd.SetCooldown = function(self, start, duration, modRate)
+				if ns.Readable(start) ~= nil and ns.Readable(duration) ~= nil then return plain(self, start, duration, modRate) end
+				pcall(function() self:SetCooldownFromDurationObject(AB[name](b.action)) end)
+			end
+		end
+	end
 end
 
 function B.Build()
@@ -235,6 +259,13 @@ function B.HideBlizzard()
 			pcall(f.SetParent, f, hider)
 			hidden[f] = true
 		end
+	end
+	-- The button that gets you off a flight early (or out of a vehicle) is a
+	-- child of the game's main bar: it stays, where Edit Mode puts it.
+	local leave = _G.MainMenuBarVehicleLeaveButton
+	if type(leave) == "table" and leave.SetParent and leave.GetParent then
+		local ok, parent = pcall(leave.GetParent, leave)
+		if ok and hidden[parent] then pcall(leave.SetParent, leave, UIParent) end
 	end
 end
 function B.Hidden() return hidden end

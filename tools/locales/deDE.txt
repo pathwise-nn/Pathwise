@@ -165,7 +165,7 @@
 165	Ab Stufe %d
 166	Aus dem Buch
 167	Aus der Quest
-168	Aus dem Forever-Leitfaden von wow-professions.com, geschrieben in der Beta
+168	Aus dem Forever-Leitfaden von wow-professions.com, gelesen im November 2026
 169	Aus deinem Questlog
 170	Voller Leitfaden
 171	Voller oder kompakter Leitfaden
@@ -352,7 +352,7 @@
 352	Rose
 353	Route
 354	Route %d / %d
-355	Route folgt
+355	Hier keine Pathwise-Route
 356	Route abgeschlossen
 357	Route: keine
 358	Routen

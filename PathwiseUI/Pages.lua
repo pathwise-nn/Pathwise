@@ -24,7 +24,7 @@ C.CATEGORIES = {
 			{ "choice", "Look", "units.style", { key = "us", { "Slim", "slim" }, { "Full bars", "full" } } },
 			{ "text", "Slim: Pathwise's look, the name and health on the dark ground over slim bars. Full bars: the bars fill the frame, the text on them.", "muted" },
 			{ "choice", "Health text", "units.healthText", { key = "ht", { "Auto", "auto" }, { "Numbers", "both" }, { "Current", "current" }, { "Percent", "percent" }, { "Both", "full" }, { "None", "none" } },
-				"Numbers: 543 / 587. Percent: 93%. Both: 543 / 587 · 93%. Percent is not yet checked on Forever; Current always works." },
+				"Numbers: 543 / 587. Percent: 93%. Both: 543 / 587 · 93%." },
 			{ "choice", "Health color", "units.healthColor", { key = "hc", { "Class", "class" }, { "Accent", "accent" }, { "Dark", "dark" } },
 				"Class: players by class, others red, yellow or green by how they see you." },
 			{ "toggle", "Outlined text", "units.outline", "Names and numbers on the bars get a black outline so they read on any color. Off: a soft shadow." },
@@ -137,7 +137,7 @@ C.CATEGORIES = {
 		{ "toggle", "Pathwise look", "windows.skin", "Character, spellbook, vendor, mail, quests and more: a flat ground, a thin border and your accent along the top." },
 		{ "toggle", "Accent line along the top", "windows.accentLine" },
 		{ "toggle", "Round portraits", "windows.portraits" },
-		{ "text", "Only windows on the game's modern frame are dressed; others keep their look. Not yet checked on Forever: tell us what looks wrong.", "muted" },
+		{ "text", "Only windows on the game's modern frame are dressed; others keep their look. Something looks wrong? Tell us on Discord.", "muted" },
 	} end },
 	{ key = "heal", name = "Healing", rows = function()
 		-- Click-to-heal frames are their own addon: Pathwise Heal.

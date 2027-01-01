@@ -93,8 +93,7 @@ while it shows your party.
 
 ## Coming next
 
-Nameplates, chat, minimap, data bars: one stage at a time, each usable on its
-own.
+Chat, minimap, data bars: one stage at a time, each usable on its own.
 
 ## Developing
 

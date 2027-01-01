@@ -409,6 +409,7 @@ function H.PlaceBoxes(b)
 end
 
 function H.HideBoxes(b)
+	b.pwFollow = nil
 	eachBox(b, function(c) pcall(c.SetEnabled, c, false) c:Hide() end)
 	if b.pwBoxes then b.pwBoxes.unit = nil end
 end
@@ -417,8 +418,10 @@ end
 -- the client has none or refused them (the rows below and the private aura
 -- anchor take over). Made out of combat when it can (H.PlaceAuras): the
 -- game makes ten buttons per group up front.
+local held = nil -- an icon size is being dragged: the containers wait for the last one
 function H.Boxes(b)
 	if not (H.CanBox() and b.auraLayer) then return nil end
+	if held and b.pwBoxes then return b.pwBoxes end
 	local want = boxSettings()
 	if b.pwBoxes and b.pwBoxes.settings == want then return b.pwBoxes end
 	if b.pwBoxFailed == want then return nil end
@@ -486,7 +489,12 @@ local function showBoxes(b, unit)
 		c:SetEnabled(true)
 	end)
 end
-
+-- The group changed in a fight: the same unit may be another person.
+function H.BoxesLookAgain()
+	for _, b in ipairs(H.buttons) do
+		if b.pwFollow then eachBox(b, function(c) if c.UpdateAllAuras then pcall(c.UpdateAllAuras, c) end end) end
+	end
+end
 
 ---------------------------------------------------------------------------
 -- Our rows, between fights
@@ -580,6 +588,9 @@ end
 
 function H.Auras(b, unit)
 	if not built(b) then return end
+	-- In a fight, with the game's containers up, the game keeps the rows
+	-- itself: nothing of ours to draw again.
+	if b.pwFollow == unit and b.pwBoxes and not H.AurasAllowed() and (held or b.pwBoxes.settings == boxSettings()) then return end
 	for _, ic in ipairs(b.buffs) do ic:Hide() ic.pwText:SetText("") ic.pwShown, ic.pwExpires, ic.pwWarn = nil, nil, nil end
 	for _, ic in ipairs(b.otherDebuffs) do ic:Hide() end
 	for _, d in ipairs(b.removable) do setRemovable(d, nil) end
@@ -591,7 +602,7 @@ function H.Auras(b, unit)
 		local ok, boxes = pcall(H.Boxes, b)
 		if ok and boxes and pcall(showBoxes, b, unit) then
 			H.DetachGame(b)
-			showBoxes(b, unit)
+			b.pwFollow = unit
 			H.Ticking()
 			return
 		end
@@ -765,8 +776,19 @@ end)
 local AURA_SETTINGS = { ["heal.hots"] = true, ["heal.buffs"] = true, ["heal.timers"] = true, ["heal.buffSize"] = true,
 	["heal.debuffs"] = true, ["heal.debuffSize"] = true, ["heal.cleanseClick"] = true, ["heal.dispel"] = true, ["heal.mana"] = true, ["*"] = true }
 -- The rows (and the game's, in a fight too) take a new setting at once.
+-- A size dragged with its slider is a new size every moment, and containers
+-- can't be thrown away: they are made once, when it stops.
 function H.AuraSettingChanged(path)
 	if not AURA_SETTINGS[path] then return end
+	if (path == "heal.buffSize" or path == "heal.debuffSize") and C_Timer and C_Timer.After then
+		local mine = {}
+		held = mine
+		C_Timer.After(0.3, function()
+			if held ~= mine then return end
+			held = nil
+			H.AuraSettingChanged("*")
+		end)
+	end
 	for _, b in ipairs(H.buttons) do
 		H.DetachGame(b)
 		-- New containers for the new settings, out of combat when it can.

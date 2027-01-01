@@ -778,7 +778,7 @@ function builders.zones()
 		elseif z.route then note = (ns.L("%s  ·  click to switch")):format(z.route.title)
 		elseif z.city then note = "City: the routes stop here for trainers and hand-ins"
 		elseif z.raceRoute then note = (ns.L("Starting zone: the %s route")):format(table.concat(z.raceRoute.races, ", "))
-		else note = "Route coming" end
+		else note = "No Pathwise route here" end
 		rows[#rows + 1] = { "choice", ("%s   %d-%d"):format(z.name, z.low, z.high), note, function()
 			if z.route then
 				-- To the route's steps in this zone, now; else the route.

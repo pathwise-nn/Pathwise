@@ -165,7 +165,7 @@
 165	À partir du niveau %d
 166	Du livre
 167	De la quête
-168	D’après le guide Forever de wow-professions.com, écrit pendant la bêta
+168	D’après le guide Forever de wow-professions.com, lu en novembre 2026
 169	Depuis votre journal de quêtes
 170	Guide complet
 171	Guide complet ou compact
@@ -352,7 +352,7 @@
 352	Rose
 353	Route
 354	Route %d / %d
-355	Route à venir
+355	Pas de route Pathwise ici
 356	Route terminée
 357	Route : aucune
 358	Routes

@@ -18,18 +18,21 @@ local G = {}
 ns.EncGroup = G
 
 G.PREFIX = "PathwiseEnc"
-local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
 
 local function now() return GetTime and GetTime() or 0 end
 local function inGroup() return IsInGroup and readable(call(IsInGroup)) or false end
-local function channel() return (IsInRaid and readable(call(IsInRaid))) and "RAID" or "PARTY" end
+-- A group the game made (group finder, battleground) has its own channel.
+local function channel()
+	if IsInGroup and readable(call(IsInGroup, LE_PARTY_CATEGORY_INSTANCE or 2)) then return "INSTANCE_CHAT" end
+	return (IsInRaid and readable(call(IsInRaid))) and "RAID" or "PARTY"
+end
 
 ---------------------------------------------------------------------------
 -- Pull
 ---------------------------------------------------------------------------
 
 local function localPull(sec)
-	E.AddTimer({ id = "pull", kind = "pull", label = "Pull", icon = QUESTION, ends = now() + sec, total = sec })
+	E.AddTimer({ id = "pull", kind = "pull", label = "Pull", icon = E.PULL_ICON, ends = now() + sec, total = sec })
 end
 
 function G.Pull(sec)
@@ -43,7 +46,13 @@ function G.Pull(sec)
 	end
 	if inGroup() and P and P.DoCountdown then
 		local ok, res = pcall(P.DoCountdown, sec)
-		if ok and readable(res) ~= false then return "group" end -- the bar comes with START_PLAYER_COUNTDOWN
+		if ok and readable(res) ~= false then
+			-- Your bar now: where the game holds chat back (a raid's fights)
+			-- the event that says how long is secret. Elsewhere it
+			-- replaces this one.
+			localPull(sec)
+			return "group"
+		end
 		ns.Print("The game didn't start a group countdown (it may need the leader or an assistant); the bar is just for you.")
 	end
 	localPull(sec)
@@ -53,7 +62,7 @@ end
 ns.RegisterEvent("START_PLAYER_COUNTDOWN", function(_, _, remaining, total)
 	remaining, total = readable(remaining), readable(total)
 	if type(remaining) ~= "number" then return end
-	E.AddTimer({ id = "pull", kind = "pull", label = "Pull", icon = QUESTION, ends = now() + remaining,
+	E.AddTimer({ id = "pull", kind = "pull", label = "Pull", icon = E.PULL_ICON, ends = now() + remaining,
 		total = type(total) == "number" and total or remaining })
 end)
 ns.RegisterEvent("CANCEL_PLAYER_COUNTDOWN", function() E.RemoveTimer("pull") end)
@@ -64,7 +73,7 @@ ns.RegisterEvent("CANCEL_PLAYER_COUNTDOWN", function() E.RemoveTimer("pull") end
 
 local function breakBar(sec)
 	if sec <= 0 then E.RemoveTimer("break") return end
-	E.AddTimer({ id = "break", kind = "break", label = "Break", icon = QUESTION, ends = now() + sec, total = sec })
+	E.AddTimer({ id = "break", kind = "break", label = "Break", icon = E.BREAK_ICON, ends = now() + sec, total = sec })
 end
 
 function G.Break(minutes)
@@ -72,7 +81,12 @@ function G.Break(minutes)
 	local sec = math.max(0, math.min(60, minutes)) * 60
 	breakBar(sec)
 	if inGroup() and C_ChatInfo and C_ChatInfo.SendAddonMessage then
-		call(C_ChatInfo.SendAddonMessage, G.PREFIX, "BREAK:" .. math.floor(sec), channel())
+		-- 0: sent (Enum.SendAddonMessageResult). In a raid's fights the game
+		-- holds addon messages back.
+		local res = readable(call(C_ChatInfo.SendAddonMessage, G.PREFIX, "BREAK:" .. math.floor(sec), channel()))
+		if res == false or (type(res) == "number" and res ~= 0) then
+			ns.Print("The game isn't letting addons send messages right now; the break bar is just for you.")
+		end
 	end
 	return sec
 end

@@ -6,10 +6,9 @@ Click-to-heal party and raid frames for World of Warcraft: Forever, like
 HealBot or VuhDo. **Works on its own**: no other addon needed. With Pathwise
 or Pathwise UI installed it keeps the same accent color.
 
-**Beta.** This is Pathwise Heal's first release and it has not yet been
-played end to end in Forever. Forever's new healing spells are named from its
-class previews and not yet checked in game; a name the game doesn't know is
-skipped, never cast. Tell us on Discord what works or doesn't.
+**Beta.** Forever's new healing spells are named from the game's own files;
+a name the game doesn't know is skipped, never cast. Tell us on Discord what
+works or doesn't.
 
 ## Healing frames
 

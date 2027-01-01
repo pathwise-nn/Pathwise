@@ -158,6 +158,7 @@ function Items.Slot(bag, slot)
 		name = readable(info.itemName),
 		noValue = readable(info.hasNoValue) and true or false,
 		bound = readable(info.isBound) and true or false,
+		locked = readable(info.isLocked) and true or false,
 	}
 	local q = Cn.GetContainerItemQuestInfo and call(Cn.GetContainerItemQuestInfo, bag, slot)
 	if type(q) == "table" then

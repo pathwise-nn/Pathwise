@@ -283,8 +283,8 @@ test("healing presets: each healing class gets its spec's spells", function()
 	local cases = {
 		{ "DRUID", { ["1"] = "Regrowth", ["2"] = "Rejuvenation", ["shift-2"] = "Remove Curse", ["alt-1"] = "Wild Growth", ["alt-2"] = "Abolish Poison" } },
 		{ "SHAMAN", { ["1"] = "Lesser Healing Wave", ["2"] = "Riptide", ["alt-1"] = "Chain Heal", ["shift-2"] = "Cure Poison" } },
-		{ "PALADIN", { ["1"] = "Flash of Light", ["2"] = "Holy Shock", ["shift-2"] = "Cleanse", ["alt-1"] = "Oath of Light", ["4"] = "Lay on Hands" } },
-		{ "PRIEST", { ["1"] = "Flash Heal", ["2"] = "Renew", ["alt-1"] = "Prayer of Healing", ["4"] = "Prayer of Mending", ["5"] = "Binding Heal" } },
+		{ "PALADIN", { ["1"] = "Flash of Light", ["2"] = "Holy Shock", ["shift-2"] = "Cleanse", ["shift-3"] = "Light's Vigil", ["alt-1"] = "Oath of Light", ["4"] = "Lay on Hands" } },
+		{ "PRIEST", { ["1"] = "Flash Heal", ["2"] = "Renew", ["alt-1"] = "Prayer of Healing", ["4"] = "Prayer of Mending", ["5"] = "Divine Grace" } },
 	}
 	for _, case in ipairs(cases) do
 		local _, ns = fresh(as(case[1]))
@@ -336,13 +336,13 @@ test("healing presets: spells you learn later fill in by themselves; cleared cli
 	eq(b:GetAttribute("spell4"), "Prayer of Mending", "on the frame too")
 	eq(C.Get("alt-2"), nil, "a click you emptied stays empty")
 	-- Learned in combat: waits for the end of the fight.
-	stub.spellNames["Binding Heal"] = true
+	stub.spellNames["Divine Grace"] = true
 	stub.combat = true
 	stub.fire("SPELLS_CHANGED")
 	eq(b:GetAttribute("spell5"), nil, "not in combat")
 	stub.combat = false
 	stub.fire("PLAYER_REGEN_ENABLED")
-	eq(b:GetAttribute("spell5"), "Binding Heal")
+	eq(b:GetAttribute("spell5"), "Divine Grace")
 end)
 
 test("healing presets: the options page has a spec dropdown and names the talents", function()

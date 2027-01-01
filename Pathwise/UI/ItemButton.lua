@@ -55,7 +55,7 @@ function B.ForStep()
 	for _, goal in ipairs(goals) do
 		local item = E.StartItem and E.StartItem(goal)
 		if item and C.ItemCount(item.id) > 0 then
-			return { name = item.name, icon = iconByName(item.name), quest = goal[2] }
+			return { id = item.id, name = item.name, icon = C.ItemIcon(item.id), quest = goal[2] }
 		end
 	end
 	for _, goal in ipairs(goals) do
@@ -84,6 +84,7 @@ local function build()
 	b:SetClampedToScreen(true)
 	b:SetMovable(true)
 	b:RegisterForClicks("AnyUp")
+	b:SetAttribute("useOnKeyDown", false)
 	b:RegisterForDrag("LeftButton")
 	b:SetScript("OnDragStart", function(self) if IsShiftKeyDown and IsShiftKeyDown() and not (InCombatLockdown and InCombatLockdown()) then self:StartMoving() end end)
 	b:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() savePoint(self) end)
@@ -106,9 +107,6 @@ local function build()
 	local saved = ns.Get("itemButton.point")
 	if type(saved) == "table" then
 		b:SetPoint(saved[1], UIParent, saved[1], saved[2], saved[3])
-	elseif ns.Guide and ns.Guide.Frame and ns.Guide.Frame() then
-		-- Beside the guide on screen, whichever style it is.
-		b:SetPoint("TOPRIGHT", ns.Guide.Frame(), "TOPLEFT", -8, 0)
 	else
 		b:SetPoint("CENTER", UIParent, "CENTER", 0, -180)
 	end
@@ -130,11 +128,18 @@ function B.Update()
 		b.itemName, b.link = nil, nil
 		return
 	end
+	-- Beside the guide by screen position: anchored to it, this secure button would make the guide protected too.
+	local g = type(ns.Get("itemButton.point")) ~= "table" and ns.Guide.Frame()
+	if g and g:GetLeft() and g:GetTop() then
+		local s = g:GetEffectiveScale() / b:GetEffectiveScale()
+		b:ClearAllPoints()
+		b:SetPoint("TOPRIGHT", UIParent, "BOTTOMLEFT", g:GetLeft() * s - 8, g:GetTop() * s)
+	end
 	b:SetAttribute("type", "item")
-	b:SetAttribute("item", item.name)
+	b:SetAttribute("item", item.id and "item:" .. item.id or item.name)
 	b.itemName, b.link = item.name, item.link
 	b.icon:SetTexture(item.icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-	local n = C.ItemCount(item.name)
+	local n = C.ItemCount(item.id or item.name)
 	b.count:SetText(n > 1 and tostring(n) or "")
 	b:Show()
 end

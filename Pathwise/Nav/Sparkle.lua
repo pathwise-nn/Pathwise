@@ -163,16 +163,14 @@ local function detach(unit)
 	pool[#pool + 1] = f
 end
 
-local function animate()
-	if next(shown) then
-		driver:SetScript("OnUpdate", function(_, elapsed)
-			clock = clock + (elapsed or 0)
-			for _, f in pairs(shown) do S.Draw(f, clock) end
-		end)
-	else
-		driver:SetScript("OnUpdate", nil)
-	end
+local since = 0
+local function onUpdate(_, elapsed)
+	clock, since = clock + (elapsed or 0), since + (elapsed or 0)
+	if since < 0.033 then return end
+	since = 0
+	for _, f in pairs(shown) do S.Draw(f, clock) end
 end
+local function animate() driver:SetScript("OnUpdate", next(shown) and onUpdate or nil) end
 
 local function wants(unit)
 	if not ns.Get("sparkle.enabled") then return false end
@@ -187,7 +185,7 @@ function S.Check(unit)
 end
 
 function S.Refresh()
-	wanted = S.Wanted()
+	wanted = ns.Get("sparkle.enabled") and S.Wanted() or {}
 	local list = C_NamePlate and call(C_NamePlate.GetNamePlates) or {}
 	local seen = {}
 	for _, plate in ipairs(type(list) == "table" and list or {}) do

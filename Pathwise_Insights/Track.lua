@@ -66,6 +66,7 @@ function K.Suits(r, p)
 	p = p or player()
 	if r.faction and p.faction and r.faction ~= p.faction then return false end
 	if r.races and p.race and not inList(r.races, p.race) then return false end
+	if r.levels and p.level and p.level < (r.levels[1] or 1) - 3 then return false end
 	return true
 end
 

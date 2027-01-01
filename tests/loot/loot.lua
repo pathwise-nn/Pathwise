@@ -93,7 +93,7 @@ test("data: every boss and item it lists exists, with the right shape", function
 		ok(listed[eid], "boss " .. eid .. " is under an instance")
 		ok(type(e[1]) == "string" and e[1] ~= "", "boss " .. eid .. " has a name")
 		ok(type(e[4]) == "table" and type(e[5]) == "table", "boss " .. eid .. " has npc and item lists")
-		if #e[5] > 0 then withLoot = withLoot + 1 ok(#e[4] > 0, "boss " .. eid .. ": drops come from a monster") end
+		if #e[5] > 0 then withLoot = withLoot + 1 ok(#e[4] > 0 or D.CHESTS[eid], "boss " .. eid .. ": drops come from a monster or a chest") end
 		for _, item in ipairs(e[5]) do ok(D.ITEMS[item], "boss " .. eid .. ": item " .. item .. " is in ITEMS") end
 	end
 	ok(withLoot >= 150, "most bosses have drops in the data")
@@ -276,7 +276,7 @@ test("browser: Scarlet Monastery's wings each show their own bosses", function()
 		table.sort(out)
 		return table.concat(out, ",")
 	end
-	eq(#shownTabs():gsub("[^,]", "") + 1, #inst.encounters, "All: every boss")
+	eq(#shownTabs():gsub("[^,]", "") + 1, #inst.encounters + 1, "All: every boss, and the rares")
 	ok(B.Wing(4))
 	eq(shownTabs(), "449,450", "Cathedral: Fairbanks, Mograine and Whitemane")
 	ok(B.State().boss == 449 or B.State().boss == 450)
@@ -950,7 +950,11 @@ test("new raids: Hyjal Summit and The Barrow Deeps are listed; drops seen there 
 	drops(3341, 278538, 249787) -- Priestess of the Eclipse: Anara Chillwind
 	drops(3339, 278269, 250081) -- Time-Lost Battalion: Basaltus' Seal
 	drops(3349, 278487, 250079) -- The Wild King: Wild God's Favor
+	-- QuestieDB names every item now; a new one may come without.
+	local name = D.ITEMS[278309][1]
+	D.ITEMS[278309][1] = ""
 	eq(L.Item(278309, true).name, "Item 278309", "no name in the data: its number, until the game names it")
+	D.ITEMS[278309][1] = name
 	B.Show()
 	ok(B.SelectInstance(2981), "and can be chosen")
 	ok(B.IsShown(), "and the browser still shows")
@@ -962,4 +966,208 @@ test("new raids: Hyjal Summit and The Barrow Deeps are listed; drops seen there 
 	eq(#inst.encounters, 9, "no extra boss: the drop joins Amethrax")
 	ok(B.SelectBoss(3484), "and can be opened")
 	ok(D.ENCOUNTERS[1084], "Onyxia is still Onyxia's Lair's boss")
+end)
+
+---------------------------------------------------------------------------
+-- Your spec (Loot/Spec.lua), chests, rares and others
+---------------------------------------------------------------------------
+
+-- An item as L.Item gives it, loaded, with these stats.
+local nextId = 990000
+local function made(stub, row, stats)
+	nextId = nextId + 1
+	stub.itemStats = stub.itemStats or {}
+	stub.itemStats[nextId] = stats
+	local it = { id = nextId, link = "item:" .. nextId, cached = true }
+	for k, v in pairs(row) do it[k] = v end
+	return it
+end
+local RING = { slot = "Finger", class = 4, subClass = 0 }
+local SWORD = { slot = "One-hand", class = 2, subClass = 7 }
+local GREAT = { slot = "Two-hand", class = 2, subClass = 8 }
+local STAFF = { slot = "Two-hand", class = 2, subClass = 10 }
+local SHIELD = { slot = "Off hand", class = 4, subClass = 6 }
+local BOW = { slot = "Ranged", class = 2, subClass = 2 }
+
+test("spec: an item fits by its stats, whatever class may wear it", function()
+	local stub, ns = fresh()
+	local L = ns.Loot
+	local tank = made(stub, RING, { ITEM_MOD_STAMINA_SHORT = 12, ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = 7 })
+	local healer = made(stub, RING, { ITEM_MOD_STAMINA_SHORT = 12, ITEM_MOD_INTELLECT_SHORT = 8, ITEM_MOD_SPELL_HEALING_DONE_SHORT = 33 })
+	local melee = made(stub, RING, { ITEM_MOD_STRENGTH_SHORT = 10, ITEM_MOD_CRIT_RATING_SHORT = 1 })
+	local plain = made(stub, RING, { ITEM_MOD_STAMINA_SHORT = 15 })
+	local bare = made(stub, RING, {})
+	local function says(class, spec, want)
+		stub.player.class = class
+		L.SetSpec(spec)
+		eq(L.Spec(), spec)
+		eq(L.Fits(tank), want[1], spec .. ": the tank ring")
+		eq(L.Fits(healer), want[2], spec .. ": the healing ring")
+		eq(L.Fits(melee), want[3], spec .. ": the melee ring")
+		eq(L.Fits(plain), true, spec .. ": Stamina is for anyone")
+		eq(L.Fits(bare), nil, spec .. ": an effect only: no telling")
+	end
+	says("WARRIOR", "protection", { true, false, true })
+	says("WARRIOR", "fury", { false, false, true })
+	says("PALADIN", "holy", { false, true, false })
+	says("PRIEST", "holy", { false, true, false })
+	says("MAGE", "frost", { false, false, false })
+	says("ROGUE", "combat", { false, false, true })
+	stub.player.class = "MAGE"
+	L.SetSpec(nil)
+end)
+
+test("spec: one school of damage is for the spec that casts it", function()
+	local stub, ns = fresh()
+	local L = ns.Loot
+	local frost = made(stub, RING, { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 20 })
+	local any = made(stub, RING, { ITEM_MOD_SPELL_POWER_SHORT = 20 })
+	stub.player.class = "MAGE"
+	L.SetSpec("frost") eq(L.Fits(frost), true) eq(L.Fits(any), true)
+	L.SetSpec("fire") eq(L.Fits(frost), false, "Frost damage does nothing for Fire") eq(L.Fits(any), true)
+	L.SetSpec(nil)
+end)
+
+test("spec: the hands: two-handers, shields, plain weapons and bows", function()
+	local stub, ns = fresh()
+	local L = ns.Loot
+	local dps = { ITEM_MOD_DAMAGE_PER_SECOND_SHORT = 50 }
+	local sword, great, staff = made(stub, SWORD, dps), made(stub, GREAT, dps), made(stub, STAFF, dps)
+	local shield, bow = made(stub, SHIELD, {}), made(stub, BOW, dps)
+	local healStaff = made(stub, STAFF, { ITEM_MOD_INTELLECT_SHORT = 20 })
+	stub.player.class = "WARRIOR"
+	L.SetSpec("arms")
+	eq(L.Fits(great), true) eq(L.Fits(sword), false, "Arms fights with two hands") eq(L.Fits(shield), false)
+	L.SetSpec("protection")
+	eq(L.Fits(great), false, "a tank holds a shield") eq(L.Fits(sword), true) eq(L.Fits(shield), nil, "no stats: shown")
+	stub.player.class = "DRUID"
+	L.SetSpec("restoration")
+	eq(L.Fits(staff), false, "a staff that only hits hard") eq(L.Fits(healStaff), true)
+	stub.player.class = "HUNTER"
+	L.SetSpec("marksmanship")
+	eq(L.Fits(bow), true) eq(L.Fits(sword), false, "a hunter's blade is for its stats")
+	stub.player.class = "MAGE"
+	L.SetSpec(nil)
+end)
+
+test("spec: nothing is ruled out before the game has loaded it; what is not worn is for everyone", function()
+	local stub, ns = fresh()
+	local L = ns.Loot
+	eq(L.Fits({ id = 1, link = "item:1", cached = false, slot = "Finger", class = 4, subClass = 0 }), nil)
+	eq(L.Fits({ id = 2, link = "item:2", cached = true, class = 9, subClass = 0 }), true, "a recipe")
+	-- Secret stats: no telling, no error.
+	local it = made(stub, RING, { ITEM_MOD_STRENGTH_SHORT = stub.secret and stub.secret(10) or nil })
+	eq(L.Fits(it), nil)
+end)
+
+test("spec: chosen in the options, else Pathwise Gear's, else your talents'", function()
+	local stub, ns = fresh()
+	local L = ns.Loot
+	stub.player.class = "MAGE"
+	local had = C_SpecializationInfo
+	C_SpecializationInfo = { GetSpecializationInfo = function(i) return i, "", "", 0, "", false, i == 2 and 21 or 0 end }
+	local key, label, how = L.Spec()
+	eq(key, "fire") eq(label, "Fire") eq(how, "talents")
+	_G.PathwiseGear = { Gear = { Spec = function() return "arcane", "Arcane", "chosen" end } }
+	key, _, how = L.Spec()
+	eq(key, "arcane") eq(how, "gear")
+	L.SetSpec("frost")
+	key, _, how = L.Spec()
+	eq(key, "frost") eq(how, "chosen")
+	_G.PathwiseGear = nil
+	C_SpecializationInfo = { GetSpecializationInfo = function() return 1, "", "", 0, "", false, 0 end }
+	L.SetSpec(nil)
+	key, _, how = L.Spec()
+	eq(key, "frost") eq(how, "default")
+	C_SpecializationInfo = had
+end)
+
+test("browser: For my spec leaves out what is for another spec, and marks it under Everything", function()
+	local stub, ns = fresh()
+	local B, L = ns.LootBrowser, ns.Loot
+	stub.player.class = "WARRIOR"
+	stub.itemInfo = stub.itemInfo or {}
+	stub.itemStats = stub.itemStats or {}
+	-- Two pieces any class can wear, as the game describes them.
+	local e = L.Encounter(3490)
+	local worn = {}
+	for _, entry in ipairs(e.loot) do
+		local it = L.Item(entry.id, true)
+		if L.Kind(it) ~= "weapon" and L.Kind(it) ~= "other" and L.Usable(it) then worn[#worn + 1] = entry.id end
+	end
+	ok(#worn >= 2, "two pieces to test with")
+	for i, stats in ipairs({ { ITEM_MOD_STRENGTH_SHORT = 20 }, { ITEM_MOD_SPELL_POWER_SHORT = 30 } }) do
+		stub.itemStats[worn[i]] = stats
+		stub.itemInfo[worn[i]] = { "Piece " .. i, 4, 60, 0, 4, 0, "INVTYPE_FINGER", 60 }
+	end
+	L.SetSpec("fury")
+	B.Show()
+	B.SelectBoss(3490)
+	local function shows(id) for _, r in ipairs(B.Rows()) do if r.item == id then return true end end return false end
+	ok(L.Item(worn[1]).cached, "loaded")
+	ok(shows(worn[1]) and shows(worn[2]), "Everything: both")
+	ns.Set("loot.usable", true)
+	ok(shows(worn[2]), "For my class: a warrior can wear it")
+	ns.Set("loot.usable", "spec")
+	ok(shows(worn[1]), "the Strength piece stays")
+	ok(not shows(worn[2]), "the spell piece goes")
+	ns.Set("loot.usable", false)
+	stub.player.class = "MAGE"
+	L.SetSpec(nil)
+end)
+
+test("rares: an instance's named monsters have a page after its bosses, each item with its monster", function()
+	local stub, ns = fresh()
+	local B, L, D = ns.LootBrowser, ns.Loot, ns.LootData
+	local id = L.OthersId(229)
+	eq(id, -229, "Blackrock Spire has one")
+	local e = L.Encounter(id)
+	local jed
+	for _, entry in ipairs(e.loot) do if entry.from == "Jed Runewatcher" then jed = entry.id break end end
+	ok(jed, "Jed Runewatcher's loot")
+	eq(L.Where(id, jed), "Jed Runewatcher, Blackrock Spire")
+	eq(L.Sources(jed)[1], id)
+	local _, right = L.TooltipLine("item:" .. jed)
+	eq(right, "Jed Runewatcher, Blackrock Spire", "on the item's tooltip")
+	-- Never an item a boss drops, never a boss.
+	local atBoss, bossNpc = {}, {}
+	for _, x in pairs(D.ENCOUNTERS) do
+		for _, i in ipairs(x[5]) do atBoss[i] = true end
+		for _, n in ipairs(x[4]) do bossNpc[n] = true end
+	end
+	for map, rows in pairs(D.OTHERS) do
+		ok(L.Instance(map), "map " .. map .. " is listed")
+		for _, o in ipairs(rows) do
+			ok(not bossNpc[o[1]], o[2] .. " is no boss")
+			ok(#o[3] > 0, o[2] .. " has loot")
+			for _, i in ipairs(o[3]) do ok(D.ITEMS[i] and not atBoss[i], o[2] .. ": item " .. i) end
+		end
+	end
+	B.Show()
+	B.SelectInstance(229)
+	local inst = L.Instance(229)
+	B.SelectBoss(inst.encounters[#inst.encounters])
+	B.Turn(1)
+	eq(B.State().boss, id, "after the last boss")
+	eq(B.Rows()[1].where, e.loot[1].from, "a card names its monster")
+	-- Wished for: it keeps its page, and the instance counts it.
+	L.Wish(jed, true, id)
+	eq(L.Wishlist()[1].encounter, id)
+	local found
+	for _, row in ipairs((L.Worth(58))) do if row.inst.map == 229 then found = row end end
+	ok(found and found.wishes == 1 and found.value > 0, "worth a run for it")
+	L.Wish(jed, false)
+	B.Search("Serpentine Skuller")
+	eq(B.Rows()[1] and B.Rows()[1].where, "Jed Runewatcher, Blackrock Spire", "and search finds it")
+end)
+
+test("data: loot kept in a boss's chest is the boss's", function()
+	local _, ns = fresh()
+	local L = ns.Loot
+	for eid, name in pairs({ [671] = "Cache of the Firelord", [3490] = "Cache of the Warden", [3348] = "Dreambound Cache" }) do
+		local e = L.Encounter(eid)
+		eq(e.chest, name)
+		ok(#e.loot >= 5, e.name .. " has loot")
+	end
+	for eid in pairs(ns.LootData.CHESTS) do ok(ns.LootData.ENCOUNTERS[eid], "chest of boss " .. eid) end
 end)

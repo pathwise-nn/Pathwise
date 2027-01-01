@@ -1,5 +1,7 @@
 -- Pathwise tests: lua5.1 tests/run.lua (from the repository root).
 -- Each test gets a fresh client stub and a fresh copy of the addon.
+--   lua5.1 tests/run.lua gear     only the tests with "gear" in their name
+--   lua5.1 tests/run.lua 2/4      the second of four parts (run them side by side)
 
 local ROOT = "."
 local results = { pass = 0, fail = 0 }
@@ -411,9 +413,22 @@ assert(loadfile(ROOT .. "/tests/gathering.lua"))({ test = test, eq = eq, near = 
 assert(loadfile(ROOT .. "/tests/recipebook.lua"))({ test = test, eq = eq, near = near, ok = ok, fresh = fresh, lastPrint = lastPrint })
 assert(loadfile(ROOT .. "/tests/v2.lua"))({ test = test, eq = eq, near = near, ok = ok, fresh = fresh, lastPrint = lastPrint })
 assert(loadfile(ROOT .. "/tests/insights.lua"))({ test = test, eq = eq, near = near, ok = ok, fresh = fresh, lastPrint = lastPrint })
+assert(loadfile(ROOT .. "/tests/audit.lua"))({ test = test, eq = eq, near = near, ok = ok, fresh = fresh, lastPrint = lastPrint })
 assert(loadfile(ROOT .. "/tests/locale.lua"))({ test = test, eq = eq, near = near, ok = ok, fresh = fresh, lastPrint = lastPrint })
 
 ---------------------------------------------------------------------------
+
+local only = arg and arg[1]
+local part, parts = (only or ""):match("^(%d+)/(%d+)$")
+if part then
+	local mine = {}
+	for i, t in ipairs(tests) do if i % tonumber(parts) == tonumber(part) % tonumber(parts) then mine[#mine + 1] = t end end
+	tests = mine
+elseif only then
+	local named = {}
+	for _, t in ipairs(tests) do if t.name:find(only, 1, true) then named[#named + 1] = t end end
+	tests = named
+end
 
 for _, t in ipairs(tests) do
 	local good, err = pcall(t.fn)

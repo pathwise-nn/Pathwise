@@ -99,8 +99,9 @@ end
 -- The tiles at the top.
 function St.Totals(log)
 	local days = dayList(log)
+	local cap = log.levels[GetMaxPlayerLevel and GetMaxPlayerLevel() or 60] or {}
 	return {
-		played = log.played, xp = log.xp, rate = St.Rate(log.xp, log.played), quests = log.quests, kills = log.kills,
+		played = log.played, xp = log.xp, rate = St.Rate(log.xp - (cap.xp or 0), log.played - (cap.t or 0)), quests = log.quests, kills = log.kills,
 		deaths = log.deaths, dist = log.dist, sessions = #log.sessions, days = #days,
 		first = days[1] and days[1].key, last = days[#days] and days[#days].key,
 	}

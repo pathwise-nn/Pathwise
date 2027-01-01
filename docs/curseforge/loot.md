@@ -7,8 +7,8 @@ what it drops, a search over all of it and a wishlist. **Works on its own**:
 no other addon needed. With Pathwise Gear installed, it marks the upgrades for
 your spec. With the other Pathwise addons, it uses the same accent color.
 
-**Beta.** This is Pathwise Loot's first release and it has not yet been played
-in Forever.
+**Beta.** Some bosses have no loot listed yet: nobody has recorded any. They
+fill in as you play, and you can send us what you saw.
 
 ## The browser
 
@@ -17,7 +17,9 @@ in Forever.
 - Each boss's drops: icon, name in its quality color, slot and levels. Hover
   for the item's tooltip. Shift-click links it in chat, Ctrl-click tries it on.
 - Search every boss's loot by name.
-- Show one slot, or only what your class can use.
+- Show one kind of item, only what your class can use, or only what is made
+  for your spec.
+- Rare spawns and named monsters have a page after each instance's bosses.
 - **Upgrade marks** from Pathwise Gear: how much better an item is for your
   spec.
 

@@ -6,9 +6,8 @@ A boss mod for World of Warcraft: Forever: timer bars, warnings, and pull and
 break timers. **Works on its own**: no other addon needed. With Pathwise,
 Pathwise UI or Pathwise Heal installed, it uses the same accent color.
 
-**Beta.** This is Pathwise Encounters' first release and it has not yet been
-played in Forever. Its timers are estimates (see below). Tell us on Discord how
-they compare with your raid's fights.
+Its timers are estimates (see below). Tell us on Discord how they compare
+with your raid's fights.
 
 ## Boss timers
 
@@ -19,9 +18,9 @@ they compare with your raid's fights.
 - Ragnaros' submerge and the Sons of Flame are timed by the addon. For Onyxia,
   type `/pwenc phase 2` when she lifts off and `/pwenc phase 3` when she
   lands.
-- Every raid boss in Forever is recognised: Blackwing Lair, Zul'Gurub, both
-  Ahn'Qiraj raids and Naxxramas show the boss and the fight's time. Their
-  timers are still to come.
+- Every raid boss in Forever is recognised: Hyjal Summit, The Barrow Deeps,
+  Blackwing Lair, Zul'Gurub, both Ahn'Qiraj raids and Naxxramas show the boss
+  and the fight's time. Their timers are still to come.
 - Your pulls are kept: each boss, kill or wipe, and how long it took.
 
 **Why "about"?** Forever doesn't let addons see a boss's casts during a fight,
@@ -30,10 +29,10 @@ server's boss scripts, not from Forever itself, so each bar says "about".
 
 ## The game's own boss warnings
 
-Forever's client has Blizzard's own encounter timeline and warnings. When the
-game sends them for a fight, Pathwise Encounters shows them in its own bars
-and warnings, including the ones that say an ability is aimed at you. It can
-also put its own timers on the game's timeline.
+Forever's client has the code for Blizzard's own encounter timeline and
+warnings. Where the game has them switched on and sends them for a fight,
+Pathwise Encounters shows them in its own bars and warnings, and its options
+list them. It can also put its own timers on the game's timeline.
 
 ## Pull, break and range
 

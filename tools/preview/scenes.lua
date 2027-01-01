@@ -294,7 +294,7 @@ return {
 	setup = setup,
 	-- Other Pathwise addons a scene loads with Pathwise.
 	addons = { bags = { "Pathwise_Gear", "Pathwise_Bags" }, gear = { "Pathwise_Gear" }, ["gear-hunts"] = { "Pathwise_Gear" }, ["gear-plan"] = { "Pathwise_Gear" }, ["loot-worth"] = { "Pathwise_Gear", "Pathwise_Loot" }, insights = { "Pathwise_Insights" }, ["insights-map"] = { "Pathwise_Insights" }, ["insights-zone"] = { "Pathwise_Insights" }, ["insights-share"] = { "Pathwise_Insights" }, ["insights-full"] = { "Pathwise_Insights" } },
-	before = { ["hub-horde"] = horde, ["tracker-horde"] = horde, bags = bagItems, ["gear-hunts"] = huntItems, ["gear-plan"] = lootItems, ["loot-worth"] = lootItems, insights = insightsLog, ["insights-map"] = insightsLog, ["insights-zone"] = insightsLog, ["insights-share"] = insightsLog, ["insights-full"] = insightsLog },
+	before = { ["hub-horde"] = horde, ["tracker-horde"] = horde, bags = bagItems, ["gear-hunts"] = huntItems, ["gear-plan"] = lootItems, gear = lootItems, ["loot-worth"] = lootItems, insights = insightsLog, ["insights-map"] = insightsLog, ["insights-zone"] = insightsLog, ["insights-share"] = insightsLog, ["insights-full"] = insightsLog },
 	scenes = {
 		hub = function(ns)
 			onRoute(ns)
@@ -399,7 +399,9 @@ return {
 		end,
 		gear = function(ns)
 			onRoute(ns)
-			ns.Panels.Open("gear")
+			planData(ns)
+			SlashCmdList.PATHWISEGEAR("best")
+			stub.advance(1)
 		end,
 		["gear-hunts"] = function(ns)
 			onRoute(ns)

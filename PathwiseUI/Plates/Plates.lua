@@ -251,7 +251,10 @@ function P.Added(unit)
 	if friendly and not ns.Get("plates.friendly") then gameArt(plate, true) return end
 	local f = pool[plate] or make(plate)
 	pool[plate] = f
-	f.unit = unit
+	-- Once per plate: the event and the game's own handler both come here
+	-- (P.HookDriver), the second only to fade the unit frame it just gave.
+	if f.unit == unit and P.plates[unit] == f and f:IsShown() then gameArt(plate, false, f) return end
+	f.unit, f.pwInterrupted = unit, nil
 	P.plates[unit] = f
 	P.Listen(f, unit)
 	gameArt(plate, false, f)
@@ -308,7 +311,11 @@ local UNIT = {
 for _, ev in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED",
 	"UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_CHANNEL_UPDATE",
 	"UNIT_SPELLCAST_INTERRUPTIBLE", "UNIT_SPELLCAST_NOT_INTERRUPTIBLE" }) do
-	UNIT[ev] = function(f) if ns.Get("plates.castbars") then U.UpdateCast(f) end end
+	UNIT[ev] = function(f)
+		if not ns.Get("plates.castbars") then return end
+		if ev == "UNIT_SPELLCAST_INTERRUPTED" then f.pwInterrupted = true end
+		U.UpdateCast(f)
+	end
 end
 function P.Listen(f, unit)
 	local d = f.pwEvents

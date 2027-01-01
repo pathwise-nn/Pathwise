@@ -7,8 +7,7 @@ with [Pathwise](https://github.com/pathwise-nn/pathwise) installed too,
 Pathwise's arrow leads you to Best in Slot items instead of the game's map
 pin.
 
-**Beta.** First release on its own page. Stat names for Haste and Expertise
-on Forever items are not yet checked in game.
+**Beta.** Tell us on Discord where its advice looks wrong for your spec.
 
 ## What it does
 
@@ -27,9 +26,9 @@ on Forever items are not yet checked in game.
 
 ## How it scores
 
-- Pathwise's own stat weights for all 27 specs, ordered as the Icy Veins and
-  Mobalytics Forever guides advise and spaced by Forever's stat rules. It
-  picks your spec from your talents, or you choose.
+- Pathwise's own stat weights for every spec, one set for leveling and one
+  for level 60, ordered as the Forever class guides advise and spaced by
+  Forever's stat rules. It picks your spec from your talents, or you choose.
 - Knows what each class can wear and wield; weighs a two-hander against both
   hands, and rings and trinkets against the weaker one.
 - Optional: paste your own weights ("Intellect=1.2, Stamina=0.5", or a

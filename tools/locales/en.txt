@@ -165,7 +165,7 @@ From level
 From level %d
 From the book 
 From the quest 
-From wow-professions.com's Forever guide, written on the beta
+From wow-professions.com's Forever guide, read in November 2026
 From your quest log
 Full guide
 Full or compact guide
@@ -352,7 +352,7 @@ Right-click: settings
 Rose
 Route
 Route %d / %d
-Route coming
+No Pathwise route here
 Route complete
 Route: none
 Routes

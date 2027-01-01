@@ -526,7 +526,15 @@ local function goalStatus(route, s, g, goal)
 		return st
 	end
 	if verb == "level" then return ((player.level or 1) >= goal[2] or s < furthestDone(route)) and "done" or "open" end
-	if verb == "goto" then return (state().reached[goalKey(route, s, g)] or passed(route, s)) and "done" or "open" end
+	if verb == "goto" then
+		if state().reached[goalKey(route, s, g)] or passed(route, s) then return "done" end
+		-- Only the way to a level you already have.
+		local after = route.steps[s + 1]
+		if after and after.title == route.steps[s].title then
+			for _, o in ipairs(after) do if o[1] == "level" and (player.level or 1) >= o[2] then return "done" end end
+		end
+		return "open"
+	end
 	-- An item to fetch: had, or behind you (a quest further on done: the item
 	-- may have gone into it, as Samuel's Remains do into Marla's Last Wish).
 	if verb == "have" then
@@ -534,7 +542,7 @@ local function goalStatus(route, s, g, goal)
 	end
 	-- A home behind you (a quest further on done) is done too: you have moved
 	-- on, and may have set your hearth elsewhere since.
-	if verb == "bind" then return (bindMatches(goal[2]) or s < furthestDone(route)) and "done" or "open" end
+	if verb == "bind" then return (bindMatches(goal[2]) or state().reached[goalKey(route, s, g)] or s < furthestDone(route)) and "done" or "open" end
 	if verb == "skill" then
 		local rank = C.SkillRank(goal[2])
 		return rank and rank >= goal[3] and "done" or "open"
@@ -1269,6 +1277,15 @@ for _, ev in ipairs({ "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "QUE
 	"NEW_RECIPE_LEARNED", "TRADE_SKILL_LIST_UPDATE" }) do
 	ns.RegisterEvent(ev, Engine.Schedule)
 end
+
+-- The game names the inn in its own language, the route in English.
+ns.RegisterEvent("HEARTHSTONE_BOUND", function()
+	local route = Engine.Route()
+	local step = ns.GAME_LOCALE ~= "enUS" and route and current and route.steps[current]
+	for g, goal in ipairs(step or {}) do
+		if goal[1] == "bind" then state().reached[goalKey(route, current, g)] = true end
+	end
+end)
 
 -- "Go to" goals are reached by arriving: the arrow says so.
 ns.On("WAYPOINT_ARRIVED", function()

@@ -39,13 +39,22 @@ end
 test("gear: Pathwise's weights for every class and spec, scaled so the best stat is 1", function()
 	local _, _, g = gear()
 	local W = g.Weights
-	for class, list in pairs({ WARRIOR = 3, PALADIN = 3, HUNTER = 3, ROGUE = 3, PRIEST = 3, SHAMAN = 3, MAGE = 3, WARLOCK = 3, DRUID = 3 }) do
+	for class, list in pairs({ WARRIOR = 3, PALADIN = 3, HUNTER = 3, ROGUE = 3, PRIEST = 3, SHAMAN = 3, MAGE = 3, WARLOCK = 3, DRUID = 4 }) do
 		eq(#W.Specs(class), list, class)
 		for _, s in ipairs(W.Specs(class)) do
 			local w = W.For(class, s.key)
 			local top = 0
 			for _, k in ipairs({ "str", "agi", "int", "sta", "spi", "sp", "heal", "ap", "rap" }) do top = math.max(top, w[k] or 0) end
 			near(top, 1, 1e-9, class .. " " .. s.key)
+			local top60, w60 = 0, W.For(class, s.key, 60)
+			for _, k in ipairs({ "str", "agi", "int", "sta", "spi", "sp", "heal", "ap", "rap" }) do top60 = math.max(top60, w60[k] or 0) end
+			near(top60, 1, 1e-9, class .. " " .. s.key .. " at 60")
+			ok(w60 ~= w and s.max and s.maxNote, s.key .. " has its own weights at 60")
+			-- Every stat a spec is given is one the game sends, or one made from those.
+			local known = { health = true, mana = true, rdps = true }
+			for _, k in pairs(g.Gear.STATS) do known[k] = true end
+			for k in pairs(s.w) do ok(known[k], s.key .. ": " .. k) end
+			for k in pairs(s.max) do ok(known[k], s.key .. " at 60: " .. k) end
 		end
 	end
 	local arms = W.For("WARRIOR", "arms")
@@ -91,16 +100,6 @@ test("gear: each spec's weights keep the order the Forever class guides give", f
 	eq(bm.ap, bm.rap, "a Hunter values attack power like ranged attack power")
 end)
 
-test("gear: Haste and Expertise on an item are read and scored", function()
-	local _, _, g = gear(function(s)
-		s.itemInfo[109] = { "Swift Band", 2, 20, 30, 4, 0, "INVTYPE_FINGER", 15 }
-		s.itemStats[109] = { ITEM_MOD_HASTE_RATING_SHORT = 1, ITEM_MOD_EXPERTISE_RATING_SHORT = 2 }
-	end)
-	local st = g.Gear.Stats("item:109")
-	eq(st.haste, 1)
-	eq(st.expertise, 2)
-end)
-
 -- Best in Slot (Level): test items given a source in Pathwise's gear data
 -- (a world drop), as tools/data/build.lua writes them.
 local function withGear(stub)
@@ -111,6 +110,118 @@ local function withGear(stub)
 	G[103] = { 13, 18, 4, 4, nil, nil, nil, true }
 	G[104] = { 14, 20, 2, 15, nil, nil, nil, true }
 end
+
+test("gear: Hit, Crit and the like come as points on an item and count in percent", function()
+	local _, _, g = gear(function(s)
+		s.itemInfo[109] = { "Swift Band", 2, 20, 30, 4, 0, "INVTYPE_FINGER", 15 }
+		s.itemStats[109] = { ITEM_MOD_HASTE_RATING_SHORT = 10, ITEM_MOD_EXPERTISE_RATING_SHORT = 5, ITEM_MOD_HIT_RATING_SHORT = 7,
+			ITEM_MOD_CRIT_RATING_SHORT = 14, ITEM_MOD_DODGE_RATING_SHORT = 12, ITEM_MOD_PARRY_RATING_SHORT = 15, ITEM_MOD_BLOCK_RATING_SHORT = 5,
+			ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = 6 }
+	end)
+	local G = g.Gear
+	local st = G.Stats("item:109")
+	near(st.haste, 1, 1e-9)
+	near(st.expertise, 0.5, 1e-9)
+	near(st.hit, 0.7, 1e-9, "the tooltip says 0.7%")
+	near(st.crit, 1, 1e-9, "14 points: the tooltip says 1.0%")
+	near(st.dodge, 1, 1e-9) near(st.parry, 1, 1e-9) near(st.block, 1, 1e-9)
+	eq(st.defense, 6, "Defense is a point each")
+	-- A caster's plain Hit and Crit count like spell hit and crit.
+	local w = G.Weights()
+	near(G.Score("item:109"), 0.7 * w.spellHit + 1 * w.spellCrit, 1e-9)
+	-- The client's own answer wins over the table.
+	GetCombatRatingBonusForCombatRatingValue = function(_, v) return v / 20 end
+	local _, _, g2 = gear(function(s)
+		s.itemInfo[109] = { "Swift Band", 2, 20, 30, 4, 0, "INVTYPE_FINGER", 15 }
+		s.itemStats[109] = { ITEM_MOD_HIT_RATING_SHORT = 10 }
+	end)
+	near(g2.Gear.Stats("item:109").hit, 0.5, 1e-9)
+	GetCombatRatingBonusForCombatRatingValue = nil
+end)
+
+test("gear: Spell Power is damage and healing, one school only counts for who casts it", function()
+	local stub, _, g = gear(function(s)
+		s.itemInfo[109] = { "Power Band", 2, 20, 30, 4, 0, "INVTYPE_FINGER", 15 }
+		s.itemStats[109] = { ITEM_MOD_SPELL_POWER_SHORT = 10 }
+		s.itemInfo[111] = { "Frost Band", 2, 20, 30, 4, 0, "INVTYPE_FINGER", 15 }
+		s.itemStats[111] = { ITEM_MOD_FROST_DAMAGE_DONE_SHORT = 10 }
+		s.itemInfo[112] = { "Holy Band", 2, 20, 30, 4, 0, "INVTYPE_FINGER", 15 }
+		s.itemStats[112] = { ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = 10 }
+	end)
+	local G, W = g.Gear, g.Weights
+	near(G.Score("item:109"), 10, 1e-9, "a Frost Mage's Spell Power")
+	near(G.Score("item:111"), 10, 1e-9, "frost damage is as good while levelling")
+	near(G.Score("item:112"), 0, 1e-9, "holy damage is nothing to a mage")
+	local holy = W.For("PRIEST", "holy", 60)
+	near(holy.power, holy.heal + holy.sp, 1e-9, "a healer's Spell Power heals")
+	ok(holy.power >= 1)
+end)
+
+test("gear: level 60 has its own weights, and its own order", function()
+	local stub, _, g = gear()
+	local G, W = g.Gear, g.Weights
+	local function above(class, spec, a, b) local w = W.For(class, spec, 60); ok((w[a] or 0) > (w[b] or 0), ("%s %s at 60: %s over %s"):format(class, spec, a, b)) end
+	for _, cs in ipairs({ { "WARRIOR", "arms" }, { "WARRIOR", "fury" }, { "PALADIN", "retribution" }, { "SHAMAN", "enhancement" }, { "HUNTER", "beastmastery" }, { "ROGUE", "combat" }, { "MAGE", "fire" }, { "WARLOCK", "destruction" } }) do above(cs[1], cs[2], "hit", "crit") end
+	-- A point of Intellect or Spirit does little for a damage caster at 60.
+	for _, cs in ipairs({ { "MAGE", "frost" }, { "MAGE", "fire" }, { "PRIEST", "shadow" }, { "WARLOCK", "affliction" }, { "DRUID", "balance" } }) do
+		above(cs[1], cs[2], "sp", "int") above(cs[1], cs[2], "int", "spi")
+		ok(W.For(cs[1], cs[2], 60).int < 0.4, cs[2] .. ": Intellect")
+	end
+	above("DRUID", "feral", "agi", "str")
+	above("DRUID", "restoration", "spi", "int")
+	above("DRUID", "bear", "sta", "agi")
+	above("WARRIOR", "protection", "sta", "str")
+	-- The level picks the set: yours, or the one a list is for.
+	local now = G.Weights().int
+	near(now, W.For("MAGE", "frost").int, 1e-9)
+	near(G.Weights(60).int, W.For("MAGE", "frost", 60).int, 1e-9)
+	ok(G.Score("item:102") > G.Score("item:102", 60), "6 Intellect is worth more while levelling")
+	stub.player.level = 60
+	stub.fire("PLAYER_LEVEL_UP", 60)
+	near(G.Weights().int, W.For("MAGE", "frost", 60).int, 1e-9)
+end)
+
+test("gear: a pasted scale's Hit and Crit per point or per 1%, whichever it is", function()
+	local _, _, g = gear()
+	local G = g.Gear
+	-- Forever's sites: a point of Hit is worth about as much as a point of a base stat.
+	G.ImportScale('( Pawn: v1: "Points": Class=Mage, SpellPower=1, Intellect=0.2, HitRating=1.2, CritRating=0.8 )')
+	local w = G.Weights()
+	near(w.hit, 12, 1e-9, "10 points make 1%")
+	near(w.crit, 11.2, 1e-9, "14 points make 1%")
+	near(w.power, 1, 1e-9) near(w.sp, 1, 1e-9, "spell damage counts as Spell Power does")
+	near(w.spFrost, 1, 1e-9, "and the spec's own school")
+	-- Classic's strings, and what you type yourself: per 1%.
+	G.ImportScale('( Pawn: v1: "Percent": Class=Mage, SpellPower=1, HitRating=14, CritRating=10 )')
+	near(G.Weights().hit, 14, 1e-9)
+	G.ImportScale('"Mine": Intellect=1, Crit=3')
+	near(G.Weights().crit, 3, 1e-9)
+end)
+
+test("gear: relics are for the class that carries them", function()
+	local stub, _, g = gear(function(s)
+		s.itemInfo[109] = { "Some Idol", 2, 20, 30, 4, 8, "INVTYPE_RELIC", 15 }
+		s.itemInfo[111] = { "Some Totem", 2, 20, 30, 4, 9, "INVTYPE_RELIC", 15 }
+	end)
+	eq(select(2, g.Gear.Usable("item:109")), "relic", "a mage carries none")
+	stub.player.class = "DRUID"
+	eq((g.Gear.Usable("item:109")), true)
+	eq((g.Gear.Usable("item:111")), false)
+	stub.player.class = "MAGE"
+end)
+
+test("gear: mail and plate count for a plan past 40 before you can wear them", function()
+	local stub, _, g = gear()
+	stub.player.class = "WARRIOR"
+	eq(select(2, g.Gear.Usable("item:103")), "armor", "no plate at 20")
+	eq((g.Gear.Usable("item:103", 40)), true)
+	withGear(stub)
+	g.Best.Clear()
+	local function head(level) for _, e in ipairs(g.Best.ListFor(level)) do if e.slot == 1 then return e end end end
+	ok(not head(39) or head(39).id ~= 103)
+	eq(head(45).id, 103)
+	stub.player.class = "MAGE"
+end)
 
 test("gear best: the best per slot for my level, and where it comes from", function()
 	local stub, ns, g = gear()
@@ -272,6 +383,13 @@ local function row(rows, kind, label)
 	for _, r in ipairs(rows) do if r[1] == kind and tostring(r[2]):find(label, 1, true) then return r end end
 end
 
+-- An item card on a page: by its name, and (when given) its corner note.
+local function card(rows, title, corner)
+	for _, r in ipairs(rows) do
+		if r[1] == "item" and r[3].title == title and (not corner or r[3].corner == corner) then return r end
+	end
+end
+
 test("gear best page: slot by slot, and the options", function()
 	local stub, ns, g = gear()
 	withGear(stub)
@@ -281,21 +399,17 @@ test("gear best page: slot by slot, and the options", function()
 	eq(g.Config.Current(), "best", "on Best in Slot")
 	local rows, texts = page(g, "best")
 	ok(contains(texts, "Best in Slot (Level)"), "its heading")
-	ok(row(rows, "button", "Head:  Glyphed Hood"), table.concat(texts, " | "))
-	ok(contains(texts, "World drop"), "where it comes from")
+	local hood = card(rows, "Glyphed Hood")
+	ok(hood, table.concat(texts, " | "))
+	eq(hood[2], "item:102", "its card shows the item's own icon and tooltip")
+	ok(hood[3].sub:find("Head", 1, true) and hood[3].sub:find("World drop", 1, true), "the slot, and where it comes from")
+	ok(hood[3].corner:find("^%+%d+%%$"), hood[3].corner)
 	ok(row(rows, "toggle", "Alert when I pick one up"))
 	ok(row(rows, "choice", "Crafted gear") and row(rows, "toggle", "Season of Discovery recipes"))
 	eq(row(rows, "choice", "Look ahead")[3], "gear.bisAhead")
-	row(rows, "button", "Head:  Glyphed Hood")[3]()
+	hood[3].onClick("LeftButton")
 	ok(lastPrint(stub):find("World drop"), lastPrint(stub))
 end)
-
--- An item card on a page: by its name, and (when given) its corner note.
-local function card(rows, title, corner)
-	for _, r in ipairs(rows) do
-		if r[1] == "item" and r[3].title == title and (not corner or r[3].corner == corner) then return r end
-	end
-end
 
 -- The planner: only these pieces exist, so the sums can be checked by hand.
 local function onlyThese(stub, gearRows, info)
@@ -367,6 +481,49 @@ test("gear plan: rings keep their place, and the best replaces the weaker one", 
 	plan = g.Plan.Build()
 	eq(slotRow(plan, 12).best.id, 120)
 	eq(slotRow(plan, 11).best.id, 121)
+end)
+
+test("gear best: a slot where what you wear beats all that is left is not one to chase", function()
+	-- Hood of Ages is worn: nothing at level 20 comes near it.
+	local stub, ns, g = gear(function(stub) stub.player.level = 30 stub.equipped[1] = 107 end)
+	onlyThese(stub, { [102] = { 13, 18, 4, 1, nil, nil, nil, true } })
+	g.Best.Clear()
+	local head = g.Best.List()[1]
+	eq(head.id, 102)
+	eq(head.beaten, true)
+	eq(head.worn.id, 107)
+	eq(g.Best.IsBest(102), nil, "no star, no alert, when it lands in your bags")
+	local rows = page(g, "best")
+	ok(not card(rows, "Glyphed Hood"), "not offered")
+	local c = card(rows, "Hood of Ages")
+	eq(c[3].corner, "WEARING")
+	ok(c[3].sub:find("Nothing better", 1, true))
+	ok(contains(select(2, page(g, "best")), "You have the best of everything"))
+end)
+
+test("gear best: rings against the weaker one; two pieces against a two-hander together", function()
+	local function ring(name, int) return { { name, 2, 18, 40, 4, 0, "INVTYPE_FINGER", 13 }, { [INT] = int } } end
+	local from = { 13, 18, 4, 0, nil, nil, nil, true }
+	local stub, ns, g = gear(function(stub) stub.itemInfo[120], stub.itemStats[120] = ring("Raid Band", 9)[1], ring("", 9)[2]
+		stub.itemInfo[121], stub.itemStats[121] = ring("Old Band", 2)[1], ring("", 2)[2]
+		stub.equipped[1], stub.equipped[11], stub.equipped[12] = nil, 120, 121 end)
+	onlyThese(stub, { [122] = from, [123] = from }, { [122] = ring("Good Band", 6), [123] = ring("Fair Band", 4) })
+	g.Gear.Clear() g.Best.Clear()
+	local by = {}
+	for _, e in ipairs(g.Best.List()) do by[e.id] = e end
+	eq(by[122].worn.id, 121, "the better new ring for the weaker worn one")
+	ok(by[122].pct > 0 and not by[122].beaten)
+	ok(by[123].beaten, "the other keeps its place")
+	-- A dagger and a tome: less than the staff in hand, or more.
+	local tome = function(int) return { { "Tome", 2, 18, 40, 4, 0, "INVTYPE_HOLDABLE", 13 }, { [INT] = int } } end
+	for _, case in ipairs({ { 1, true }, { 40, false } }) do
+		stub, ns, g = gear(function(stub) stub.equipped[1] = nil stub.equipped[16] = 105 end)
+		onlyThese(stub, { [104] = { 14, 20, 2, 15, nil, nil, nil, true }, [124] = { 13, 18, 4, 0, nil, nil, nil, true } }, { [124] = tome(case[1]) })
+		g.Gear.Clear() g.Best.Clear()
+		local n = 0
+		for _, e in ipairs(g.Best.List()) do n = n + 1 eq(e.beaten, case[2], e.name) end
+		eq(n, 2)
+	end
 end)
 
 test("gear plan: a two-hander counts against both hands", function()
@@ -778,9 +935,11 @@ test("gear page: Upgrades, with spec, stat priority, custom weights and bag upgr
 	local rows, texts = page(g, "gear")
 	ok(contains(texts, "Scoring with Pathwise's Frost weights"), table.concat(texts, " | "))
 	ok(contains(texts, "Stat priority"))
-	ok(contains(texts, "Intellect") and contains(texts, "Spell damage"))
+	ok(contains(texts, "Intellect") and contains(texts, "Spell power"))
+	ok(not contains(texts, "Not yet checked"), "no note from the beta left")
 	ok(contains(texts, "The class guides agree: Hit, Spell power (Frost)"), "the spec's guide order")
-	ok(contains(texts, "Glyphed Hood"), "an upgrade in the bags")
+	ok(card(rows, "Glyphed Hood"), "an upgrade in the bags, as a card with its icon")
+	ok(card(rows, "Glyphed Hood")[2]:find("item:102"), "its link")
 	ok(not contains(texts, "Pawn"), "the page never mentions another addon")
 	-- Paste a scale and apply it.
 	local input = row(rows, "input", "gear.import")

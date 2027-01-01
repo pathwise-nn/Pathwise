@@ -32,7 +32,7 @@ C.CATEGORIES = {
 	{ key = "encounters", name = "Encounters", rows = function()
 		local B = ns.EncBars
 		local with, without = covered()
-		return {
+		local rows = {
 			{ "heading", "Boss timers" },
 			{ "toggle", "Timer bars", "enc.bars", "A bar for each ability coming up, soonest on top, with the boss and the fight's time above them." },
 			{ "toggle", "Warnings", "enc.warnings", "Big text in the middle of the screen: an ability soon, a new phase, the pull." },
@@ -43,11 +43,14 @@ C.CATEGORIES = {
 				table.concat(with, " and "), table.concat(without, ", ")), "muted" },
 			{ "text", "They are estimates: Forever hides a boss's casts from addons, so they count from the pull, and come from an open-source server's boss scripts, not yet timed on Forever. For Onyxia, type /pwenc phase 2 when she lifts off and /pwenc phase 3 when she lands.", "muted" },
 
-			{ "heading", "The game's own boss warnings" },
-			{ "toggle", "The game's timeline as bars", "enc.timeline", "When the game sends its own timers for a fight, they show here too, in the warning color." },
-			{ "toggle", "The game's warnings in this style", "enc.gameWarnings" },
-			{ "toggle", "Put Pathwise's timers on the game's timeline", "enc.pushTimeline", "For the game's own timeline display, if you use it." },
-
+		}
+		-- Only what this client has (Timeline.lua).
+		local timeline, warnings = E.HasGameTimeline(), E.HasGameWarnings()
+		if timeline or warnings then rows[#rows + 1] = { "heading", "The game's own boss warnings" } end
+		if timeline then rows[#rows + 1] = { "toggle", "The game's timeline as bars", "enc.timeline", "When the game sends its own timers for a fight, they show here too, in the warning color." } end
+		if warnings then rows[#rows + 1] = { "toggle", "The game's warnings in this style", "enc.gameWarnings" } end
+		if timeline then rows[#rows + 1] = { "toggle", "Put Pathwise's timers on the game's timeline", "enc.pushTimeline", "For the game's own timeline display, if you use it." } end
+		for _, row in ipairs({
 			{ "heading", "Size and place" },
 			{ "slider", "Width", "enc.width", 160, 360, 4, "count" },
 			{ "slider", "Bars at most", "enc.maxBars", 3, 12, 1, "count" },
@@ -69,7 +72,8 @@ C.CATEGORIES = {
 				for i = #h, 1, -1 do h[i] = nil end
 				C.Show("encounters")
 			end },
-		}
+		}) do rows[#rows + 1] = row end
+		return rows
 	end },
 
 	{ key = "look", name = "Look and accent", rows = C.AccentRows },

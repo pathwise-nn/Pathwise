@@ -2,7 +2,7 @@
 ## Title: Pathwise Loot
 ## Notes: What every dungeon and raid boss in WoW: Forever drops: a loot browser with search, a wishlist, the drops you see in game, and upgrade marks with Pathwise Gear. Works on its own.
 ## Author: leight_nn & florp
-## Version: 0.3.35
+## Version: 0.3.36
 ## SavedVariables: PathwiseLootSettings
 ## SavedVariablesPerCharacter: PathwiseLootCharSettings
 ## OptionalDeps: Pathwise, PathwiseUI, Pathwise_Gear
@@ -18,6 +18,7 @@ Kit\Widgets.lua
 Kit\Movers.lua
 Data\Loot.lua
 Loot\Catalog.lua
+Loot\Spec.lua
 Loot\Learn.lua
 Loot\Worth.lua
 Loot\Browser.lua

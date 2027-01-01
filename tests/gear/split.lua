@@ -124,9 +124,9 @@ test("split: on its own: Best in Slot from Gear's own data, and the game's map p
 	local rows
 	for _, c in ipairs(ns.Config.CATEGORIES) do if c.key == "best" then rows = c.rows() end end
 	local texts = {}
-	for _, r in ipairs(rows) do texts[#texts + 1] = tostring(r[2]) end
+	for _, r in ipairs(rows) do texts[#texts + 1] = r[1] == "item" and r[3].title .. ": " .. r[3].sub or tostring(r[2]) end
 	local all = table.concat(texts, " | ")
-	ok(all:find("Head:  Glyphed Hood", 1, true), all)
+	ok(all:find("Glyphed Hood: Head", 1, true), all)
 	ok(all:find("a pin on your map shows where", 1, true), all)
 	ns.Config.Show("best")
 	-- The planner, too: its stops, and one click for all of one.

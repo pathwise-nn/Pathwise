@@ -12,7 +12,7 @@ local function client(o)
 	return function(s)
 		s.sent, s.countdowns, s.scripted, s.canceled = {}, {}, {}, {}
 		s.group = o.group or false
-		function IsInGroup() return s.group end
+		function IsInGroup(kind) return s.group and kind ~= 2 end -- 2: a group the game made
 		function IsInRaid() return o.raid or false end
 		C_PartyInfo = { DoCountdown = function(sec)
 			s.countdowns[#s.countdowns + 1] = sec
@@ -313,7 +313,9 @@ test("pull: in a group it's the game's countdown, and its bar", function()
 	local stub, ns = fresh({ group = true })
 	SlashCmdList.PATHWISEENCOUNTERS("pull 12")
 	eq(stub.countdowns[1], 12, "C_PartyInfo.DoCountdown(12)")
-	ok(timer(ns, "pull") == nil, "the bar waits for the game's event")
+	near(timer(ns, "pull").ends - stub.now, 12, 1e-6, "your bar at once: the game's event may be secret")
+	stub.fire("START_PLAYER_COUNTDOWN", "Player-1", stub.Secret(12), stub.Secret(12), true, "Frozen")
+	ok(timer(ns, "pull"), "a secret length leaves it alone")
 	stub.fire("START_PLAYER_COUNTDOWN", "Player-1", 12, 12, true, "Frozen")
 	near(timer(ns, "pull").ends - stub.now, 12, 1e-6)
 	wait(stub, 12.2)
@@ -435,6 +437,8 @@ test("options: the Encounters page says what's covered, and lists your pulls", f
 	local text = table.concat(stub.texts(), "|")
 	ok(text:find("Molten Core and Onyxia's Lair", 1, true), "what has timers")
 	ok(text:find("Blackwing Lair", 1, true), "what doesn't")
+	ok(text:find("Hyjal Summit, The Barrow Deeps are recognised", 1, true), "Forever's own raids")
+	ok(not text:find("Scarlet Enclave", 1, true), "not one that isn't open")
 	ok(text:find("Lucifron: kill, 30", 1, true), "the pull")
 	ok(stub.clickLabel("Clear them"))
 	eq(#ns.Enc.History(), 0)
@@ -490,4 +494,77 @@ test("fight: a boss the data does not list, in a raid-sized group, is a raid fig
 	-- A dungeon-sized group with an unlisted boss: nothing, with the header off.
 	stub.fire("ENCOUNTER_START", 990302, "Some Dungeon Boss", 1, 5)
 	eq(ns.Enc.Fight(), nil, "no fight for a five-player boss the data does not list")
+end)
+
+---------------------------------------------------------------------------
+-- What the December 2026 look through the addon found
+---------------------------------------------------------------------------
+
+test("audit: a raid of 9 December is its raid, by the client's own encounter ids", function()
+	local stub, ns = fresh()
+	stub.fire("ENCOUNTER_START", 3349, "The Wild King", 9, 20)
+	local f = ns.Enc.Fight()
+	eq(f.raid.name, "Hyjal Summit")
+	stub.fire("ENCOUNTER_END", 3349, "The Wild King", 9, 20, 0)
+	stub.fire("ENCOUNTER_START", 3488, nil, 9, 20)
+	eq(ns.Enc.Fight().raid.name, "The Barrow Deeps")
+	eq(ns.Enc.Fight().name, "Umbrinoth")
+end)
+
+test("audit: every bar has its own picture, and two Teleports can be told apart", function()
+	local stub, ns = fresh()
+	C_Spell.GetSpellName = function(id) return (id == 20534 or id == 20618) and "Teleport" or nil end
+	stub.fire("ENCOUNTER_START", 671, "Majordomo Executus", 9, 40)
+	local labels = {}
+	for _, t in ipairs(ns.Enc.Timers()) do labels[t.label] = true end
+	ok(labels["Teleport (tank)"] and labels["Teleport (random)"], "both")
+	ns.Enc.Stop()
+	ns.EncGroup.Pull(8)
+	ns.EncGroup.Break(5)
+	eq(timer(ns, "pull").icon, ns.Enc.PULL_ICON)
+	eq(timer(ns, "break").icon, ns.Enc.BREAK_ICON)
+	for id, e in pairs(ns.EncounterData.ENCOUNTERS) do
+		for _, p in ipairs(e.phases) do
+			for _, t in ipairs(p.timers) do ok(t.spell or t.icon, id .. " " .. t.key .. ": a picture") end
+		end
+	end
+end)
+
+test("audit: a break the game won't send says so; a group the game made has its own channel", function()
+	local stub, ns = fresh({ group = true })
+	local sent, result = {}, 0
+	C_ChatInfo.SendAddonMessage = function(_, _, channel) sent[#sent + 1] = channel return result end
+	local was = IsInGroup
+	IsInGroup = function(kind) return kind == nil or kind == 2 end
+	local prints = #stub.printed
+	ns.EncGroup.Break(5)
+	eq(sent[1], "INSTANCE_CHAT")
+	eq(#stub.printed, prints, "sent: nothing to say")
+	result = 11 -- AddOnMessageLockdown
+	ns.EncGroup.Break(5)
+	ok(h.lastPrint(stub):find("just for you", 1, true))
+	ok(timer(ns, "break"), "your bar all the same")
+	IsInGroup = was
+end)
+
+test("audit: options for the game's own timeline and warnings only where the client has them", function()
+	local function page(on)
+		local stub = fresh()
+		C_EncounterTimeline.IsFeatureAvailable = function() return on end
+		C_EncounterWarnings = { IsFeatureAvailable = function() return on end }
+		SlashCmdList.PATHWISEENCOUNTERS("")
+		local text = table.concat(stub.texts(), "|")
+		C_EncounterWarnings = nil
+		return text
+	end
+	ok(page(true):find("The game's timeline as bars", 1, true))
+	local off = page(false)
+	ok(not off:find("The game's timeline as bars", 1, true) and not off:find("The game's own boss warnings", 1, true))
+	ok(off:find("Size and place", 1, true), "the rest is there")
+end)
+
+test("audit: a warning's words get who casts it and at whom", function()
+	local stub, ns = fresh()
+	stub.fire("ENCOUNTER_WARNING", { text = "%s targets %s!", casterName = "Gehennas", targetName = "Lumen", severity = 1, shouldShowWarning = true })
+	eq(warning(stub, ns), "Gehennas targets Lumen!")
 end)

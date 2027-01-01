@@ -2150,7 +2150,7 @@ test("a quest started by an item: the arrow leads to what drops it, then the ite
 	E.Update()
 	local b = _G.PathwiseItemButton
 	ok(b and b.shown, "the item button shows")
-	eq(b and b:GetAttribute("item"), "Befouled Water Globe", "with the globe, one click to accept")
+	eq(b and b:GetAttribute("item"), "item:16408", "with the globe, one click to accept")
 	stub.items[16408] = nil
 	E.Update()
 	ok(not b.shown, "the globe gone: the button hides")

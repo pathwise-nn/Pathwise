@@ -50,6 +50,7 @@ local FOOT = 28
 local readable = S.Readable
 
 local frame, body, holders, buttons, search, catchers, bagbar
+local fresh = {} -- bag * 100 + slot -> the item that was new as you opened the window
 local markMode = false
 local filter = ""
 local hoverBag -- a bag of the bag bar under the mouse: its items stand out
@@ -98,6 +99,7 @@ local function makeButton(bag, slot)
 	empty:SetPoint("CENTER")
 	b.pwLeft, b.pwRight, b.pwLevel, b.pwEmpty = tl, tr, lvl, empty
 	b.pwBag, b.pwSlot = bag, slot
+	if b.HookScript then b:HookScript("OnEnter", function() fresh[key] = nil end) end -- seen: no glow
 	buttons[key] = b
 	return b
 end
@@ -145,10 +147,16 @@ local function paintButton(b, e)
 	if e.quest then call(b.UpdateQuestItem, b, e.quest.isQuestItem, e.quest.questID, e.quest.isActive) end
 	call(b.UpdateJunkItem, b, e.quality, e.noValue)
 	call(b.UpdateNewItem, b, e.quality)
+	local key = e.bag * 100 + e.slot
+	if fresh[key] and fresh[key] ~= e.id then fresh[key] = nil end
+	if fresh[key] and b.NewItemTexture then
+		if b.NewItemTexture.SetAtlas then b.NewItemTexture:SetAtlas("bags-glow-white") end
+		b.NewItemTexture:Show()
+	end
 	call(b.SetHasItem, b, true)
 	call(b.UpdateCooldown, b, true)
 	-- Junk greyed out, as bag addons do.
-	call(SetItemButtonDesaturated, b, e.facts.tags.junk and true or false)
+	call(SetItemButtonDesaturated, b, (e.locked or e.facts.tags.junk) and true or false)
 	local left, right = W.Markers(e)
 	glyph(b.pwLeft, left)
 	glyph(b.pwRight, right)
@@ -168,7 +176,11 @@ local function paintEmpty(b, folded)
 	call(SetItemButtonCount, b, 0)
 	call(SetItemButtonQuality, b, nil)
 	call(SetItemButtonDesaturated, b, false)
-	call(b.SetHasItem, b, false)
+	call(b.UpdateCooldown, b, false) -- also SetHasItem(false)
+	call(b.UpdateQuestItem, b, false, nil, false)
+	call(b.UpdateNewItem, b, nil)
+	call(SetItemButtonTextureVertexColor, b, 1, 1, 1)
+	call(b.UpdateJunkItem, b, nil, true)
 	b.pwLeft:Hide()
 	b.pwRight:Hide()
 	b.pwLevel:Hide()
@@ -194,11 +206,16 @@ end
 -- (the first free slot, so items can still be dropped on it).
 function W.Groups(view)
 	local entries = Items.Scan()
+	W.entries = entries
 	local filled = {}
 	for _, e in ipairs(entries) do filled[e.bag * 100 + e.slot] = e end
 	local empty = {}
 	for _, bag in ipairs(Items.BAGS) do
-		for slot = 1, Items.NumSlots(bag) do
+		-- By kind, the one "Empty" square takes any item: not a quiver's, a
+		-- soul bag's or the reagent bag's.
+		local _, family = call(C_Container and C_Container.GetContainerNumFreeSlots, bag)
+		local any = (readable(family) or 0) == 0 and bag ~= Items.REAGENT_BAG
+		for slot = 1, any and Items.NumSlots(bag) or 0 do
 			if not filled[bag * 100 + slot] then empty[#empty + 1] = { bag = bag, slot = slot, empty = true } end
 		end
 	end
@@ -328,7 +345,8 @@ end
 
 function W.Refresh()
 	if not (frame and frame:IsShown()) then return end
-	if inCombat() then W.pending = true end
+	if inCombat() then W.pending = true
+	else for _, bag in ipairs(Items.BAGS) do for s = 1, Items.NumSlots(bag) do makeButton(bag, s) end end end
 	local cols = S.Get("bags.columns") or 12
 	local view = S.Get("bags.view") or "categories"
 	local width = cols * (SIZE + GAP) - GAP
@@ -374,7 +392,7 @@ function W.Refresh()
 	local free, total = ns.Space.Free()
 	frame.pwFree:SetText(("%d / %d free"):format(free, total))
 	T.TextColor(frame.pwFree, free <= (S.Get("bags.warnAt") or 2) and "warning" or "text2")
-	local list, junkValue = ns.Sell.List()
+	local list, junkValue = ns.Sell.List(W.entries)
 	frame.pwSell:SetText(#list > 0 and ("%d to sell  ·  %s"):format(#list, Items.Money(junkValue)) or "")
 	frame.pwMoney:SetText(W.MoneyText(GetMoney and readable(call(GetMoney)) or 0))
 	W.RefreshCatchers()
@@ -621,7 +639,15 @@ function W.NextView()
 end
 
 function W.Show()
-	if inCombat() and not frame then return end
+	if W.IsShown() or (inCombat() and not frame) then return end
+	-- New since you last looked: noted now, as the game forgets it the moment
+	-- its own bags close.
+	fresh = {}
+	if C_NewItems and C_NewItems.IsNewItem then
+		for _, e in ipairs(Items.Scan()) do
+			if readable(call(C_NewItems.IsNewItem, e.bag, e.slot)) == true then fresh[e.bag * 100 + e.slot] = e.id end
+		end
+	end
 	build():Show()
 	W.Refresh()
 end
@@ -668,6 +694,7 @@ for _, id in ipairs(Items.BAGS) do SHOWN_BAGS[id] = true end
 local press -- { at, before, kind } of the press under way
 local function now() return GetTime and GetTime() or 0 end
 
+local opener -- the game's frame (vendor, bank, mailbox) that opened the window
 local function note(kind)
 	if not S.Get("bags.window") then return end
 	local t = now()
@@ -678,7 +705,7 @@ local function note(kind)
 	if k == "closeAll" or k == "close" then show = false
 	elseif k == "openAll" or k == "open" then show = true
 	else show = not press.before end
-	if show then W.Show() else W.Hide() end
+	if show then W.Show() else opener = nil W.Hide() end
 	-- Ours couldn't open (first press in a fight, before it was ever built):
 	-- the game's bags stay, rather than no bags at all.
 	if show and not W.IsShown() then return end
@@ -689,13 +716,33 @@ local hooked = false
 function W.Install()
 	if hooked or not hooksecurefunc then return end
 	hooked = true
-	if OpenAllBags then hooksecurefunc("OpenAllBags", function() note("openAll") end) end
+	if OpenAllBags then hooksecurefunc("OpenAllBags", function(from)
+		if not S.Get("bags.window") then return end
+		local before = W.IsShown()
+		if press and press.at == now() then before = press.before end
+		if from and from == MerchantFrame and S.Get("bags.openAtMerchant") == false then
+			if not before then W.Hide() end
+			hideGame()
+			return
+		end
+		note("openAll")
+		if from and not before then opener = from end
+	end) end
 	if OpenBackpack then hooksecurefunc("OpenBackpack", function() note("open") end) end
 	if ToggleAllBags then hooksecurefunc("ToggleAllBags", function() note("toggle") end) end
 	if ToggleBackpack then hooksecurefunc("ToggleBackpack", function() note("toggle") end) end
 	if ToggleBag then hooksecurefunc("ToggleBag", function(id) if SHOWN_BAGS[id] then note("toggle") end end) end
-	if CloseAllBags then hooksecurefunc("CloseAllBags", function() note("closeAll") end) end
-	if CloseBackpack then hooksecurefunc("CloseBackpack", function() note("close") end) end
+	if CloseAllBags then hooksecurefunc("CloseAllBags", function(from)
+		if not S.Get("bags.window") then return end
+		if from then
+			if from == opener then note("closeAll") end
+			return
+		end
+		opener = nil
+		-- Escape: the next frame, so the game sees the window open and closes it itself.
+		if C_Timer and C_Timer.After then C_Timer.After(0, W.Hide)
+		else W.Hide() end
+	end) end
 end
 W.Note = note
 
@@ -709,12 +756,18 @@ end
 S.On("READY", function() W.Install() end)
 -- ITEM_DATA_LOAD_RESULT: an item the game hadn't loaded yet (no price or
 -- kind, so it sat in "Other") is known now.
-for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_MONEY", "ITEM_LOCK_CHANGED", "BAG_UPDATE_COOLDOWN", "QUEST_LOG_UPDATE", "ITEM_DATA_LOAD_RESULT" }) do
+for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "PLAYER_MONEY", "ITEM_LOCK_CHANGED", "QUEST_LOG_UPDATE", "ITEM_DATA_LOAD_RESULT" }) do
 	S.RegisterEvent(ev, refreshSoon)
 end
+S.RegisterEvent("BAG_UPDATE_COOLDOWN", function()
+	if not W.IsShown() then return end
+	for _, b in pairs(buttons) do if b.pwEntry and b:IsShown() then call(b.UpdateCooldown, b, true) end end
+end)
 S.RegisterEvent("PLAYER_REGEN_ENABLED", function() if W.pending then W.pending = false refreshSoon() end end)
 S.On("BAGS_CHANGED", refreshSoon)
 S.On("GEAR_UPDATED", refreshSoon)
 ns.On("FONTS_READY", refreshSoon)
 S.On("SETTING_CHANGED", function(path) if type(path) == "string" and path:find("^bags%.") then refreshSoon() end end)
-S.RegisterEvent("MERCHANT_SHOW", function() if S.Get("bags.window") and S.Get("bags.openAtMerchant") ~= false then W.Show() end end)
+-- The vendor opens the window through OpenAllBags; this redraws the coin on junk.
+S.RegisterEvent("MERCHANT_SHOW", refreshSoon)
+S.RegisterEvent("MERCHANT_CLOSED", refreshSoon)
