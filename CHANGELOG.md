@@ -6,6 +6,8 @@ that version's section.
 
 ## Unreleased
 
+## 0.3.36 (2027-01-01)
+
 Every Pathwise addon gone through against Forever's live client
 (1.60.1.71619), with QuestieDB's newest data (31 December). Not checked in
 game.
