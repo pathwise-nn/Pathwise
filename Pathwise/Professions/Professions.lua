@@ -151,6 +151,10 @@ end
 function P.Scan()
 	local T = C_TradeSkillUI
 	if not (T and T.GetBaseProfessionInfo and T.GetRecipeInfo) then return nil end
+	-- Someone else's list (a chat link, a guild view) or an NPC's bench.
+	for _, f in ipairs({ "IsTradeSkillLinked", "IsTradeSkillGuild", "IsTradeSkillGuildMember", "IsNPCCrafting" }) do
+		if call(T[f]) then return nil end
+	end
 	local info = call(T.GetBaseProfessionInfo)
 	if type(info) ~= "table" then return nil end
 	local prof = P.BY_LINE[C.Readable(info.professionID)]
@@ -169,6 +173,7 @@ function P.Scan()
 		end
 	end
 	store().recipes[prof.line] = recipes
+	ns.Fire("RECIPES_READ")
 	ns.Fire("PROFESSIONS_CHANGED")
 	return prof.line
 end
@@ -294,6 +299,11 @@ end
 local function scan() if P.Scan() then return end end
 ns.RegisterEvent("TRADE_SKILL_SHOW", scan)
 ns.RegisterEvent("TRADE_SKILL_LIST_UPDATE", scan)
+ns.RegisterEvent("NEW_RECIPE_LEARNED", function(_, id)
+	for _, list in pairs(store().recipes) do
+		if list[id] then list[id].learned = true ns.Fire("RECIPES_READ") end
+	end
+end)
 for _, ev in ipairs({ "BAG_UPDATE_DELAYED", "SKILL_LINES_CHANGED", "NEW_RECIPE_LEARNED", "CHAT_MSG_SKILL" }) do
 	ns.RegisterEvent(ev, function() ns.Fire("PROFESSIONS_CHANGED") end)
 end

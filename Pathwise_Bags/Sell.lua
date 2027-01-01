@@ -24,9 +24,9 @@ S.Defaults("bags", {
 })
 
 -- What would be sold now: { entry, ... }, total copper.
-function Sell.List()
+function Sell.List(entries)
 	local out, total = {}, 0
-	for _, e in ipairs(Items.Scan()) do
+	for _, e in ipairs(entries or Items.Scan()) do
 		local f = e.facts
 		local ok = f.sell and (f.tags.junk or (S.Get("bags.sellBound") and e.bound and (f.tags.unusable or f.tags.worse or f.tags.questDone)))
 		if ok then
@@ -39,17 +39,31 @@ function Sell.List()
 end
 
 local merchantOpen = false
-local queue, sold, earned
+local queue, tried
+-- What really left the bags: the vendor's answer comes a moment later.
+local function report()
+	local list = tried
+	tried = nil
+	if not list or #list == 0 then return end
+	local function count()
+		local sold, earned = 0, 0
+		for _, e in ipairs(list) do
+			local s = Items.Slot(e.bag, e.slot)
+			if not (s and s.id == e.id) then sold, earned = sold + 1, earned + (e.sell or 0) * (e.count or 1) end
+		end
+		if sold == 0 then return end
+		S.Print(("Sold %d item%s for %s."):format(sold, sold == 1 and "" or "s", Items.Money(earned)))
+		if sold > 12 then S.Print("The vendor's buyback only keeps the last 12.") end
+	end
+	if C_Timer and C_Timer.After then C_Timer.After(0.6, count) else count() end
+end
 
 local function step()
-	if not (queue and merchantOpen) then queue = nil return end
+	if not (queue and merchantOpen) then queue = nil report() return end
 	local e = table.remove(queue, 1)
 	if not e then
 		queue = nil
-		if sold > 0 then
-			S.Print(("Sold %d item%s for %s."):format(sold, sold == 1 and "" or "s", Items.Money(earned)))
-			if sold > 12 then S.Print("The vendor's buyback only keeps the last 12.") end
-		end
+		report()
 		S.Fire("BAGS_CHANGED")
 		return
 	end
@@ -57,10 +71,7 @@ local function step()
 	local now = Items.Slot(e.bag, e.slot)
 	if now and now.id == e.id then
 		local ok = pcall(C_Container.UseContainerItem, e.bag, e.slot)
-		if ok then
-			sold = sold + 1
-			earned = earned + (e.sell or 0) * (e.count or 1)
-		end
+		if ok then tried[#tried + 1] = e end
 	end
 	if C_Timer and C_Timer.After then C_Timer.After(0.15, step) else step() end
 end
@@ -71,7 +82,7 @@ function Sell.Run()
 	if not (C_Container and C_Container.UseContainerItem) then return 0 end
 	local list = Sell.List()
 	if #list == 0 then return 0 end
-	queue, sold, earned = list, 0, 0
+	queue, tried = list, {}
 	step()
 	return #list
 end

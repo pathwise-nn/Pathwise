@@ -146,14 +146,14 @@ local function remember()
 	end
 	ns.Set("knowers." .. who, row)
 end
-ns.On("PROFESSIONS_CHANGED", remember)
+ns.On("RECIPES_READ", remember)
 
 function WS.Known(id)
 	load()
 	local r = recipes[id]
 	if not r then return nil end
 	local scanned = ns.Professions.Recipes(r.line)
-	if scanned and scanned[id] then return scanned[id].learned and true or false end
+	if scanned and scanned[id] and scanned[id].learned then return true end
 	if C.SpellKnown(id) then return true end
 	if scanned then return false end
 	return nil
@@ -587,6 +587,7 @@ local function account(job, runs)
 			row.n = row.n + crafts
 			craft(maker, crafts, run, skill, depth)
 			stock[item] = stock[item] - n
+			used[item] = (used[item] or 0) + n -- made and used up here: nothing left of it to sell
 		else
 			buy[item] = (buy[item] or 0) + n
 		end

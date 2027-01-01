@@ -171,7 +171,7 @@ function ns.SetShared(on)
 			end
 		end
 	end
-	ns.Fire("SETTING_CHANGED", "profile.shared", on)
+	ns.Fire("SETTING_CHANGED", "*") -- another set of settings: everything looks again
 end
 
 -- Account-wide records that are not settings (every character's gold...):

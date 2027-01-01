@@ -108,7 +108,7 @@ end
 
 -- The guide window's line: "Level 14 · 62% · 23.4k XP/h · 18m to 15".
 function K.Line()
-	if not ns.Get("tracker.shown") then return nil end
+	if not ns.Get("tracker.shown") or level() >= (GetMaxPlayerLevel and GetMaxPlayerLevel() or 60) then return nil end
 	local s = K.Stats()
 	local parts = { (ns.L("Level %d")):format(level()), ("%d%%"):format(math.floor(s.percent * 100)) }
 	if s.xpPerHour then parts[#parts + 1] = short(s.xpPerHour) .. ns.L(" XP/h") end

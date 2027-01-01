@@ -98,7 +98,7 @@ C.CATEGORIES = {
 		end
 		table.sort(talents)
 		if #talents > 0 then
-			rows[#rows + 1] = { "text", table.concat(talents, ". ") .. ". Forever's new spells are named from its previews and not yet checked in game: a name the game doesn't know is skipped.", "muted" }
+			rows[#rows + 1] = { "text", table.concat(talents, ". ") .. ". A spell you haven't learned yet leaves its click empty until you do.", "muted" }
 		end
 		rows[#rows + 1] = { "text", "What each mouse button or key does over a healing frame: it's cast on that person, in a fight too. In a box, type a spell's name (your highest rank is cast; add a rank for a lower one, as in Lesser Heal(Rank 1)), target, menu, trinket 1 or trinket 2, then Enter; or drag a spell from your spellbook or a trinket from your character pane onto it. Over a healing frame, a key or the mouse wheel takes the place of what it does elsewhere.", "muted" }
 		local function row(kb, note, focus)

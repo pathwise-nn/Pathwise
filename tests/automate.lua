@@ -141,7 +141,7 @@ test("automation: fly where the step says, set the hearthstone, train when asked
 		C_PlayerInteractionManager = { ConfirmationInteraction = function(k) confirmed = k end, ClearInteraction = function() end }
 		local services = { { "Frost Armor", "Rank 1", "available", 10 }, { "Fireball", "Rank 2", "available", 100000 }, { "Arcane Intellect", "Rank 1", "used", 0 } }
 		function GetNumTrainerServices() return #services end
-		function GetTrainerServiceInfo(i) return services[i][1], services[i][2], services[i][3] end
+		function GetTrainerServiceInfo(i) return services[i][1], services[i][3], 136235, 1, services[i][2] end
 		function GetTrainerServiceCost(i) return services[i][4] end
 		function BuyTrainerService(i) bought[#bought + 1] = services[i][1] services[i][3] = "used" end
 	end)

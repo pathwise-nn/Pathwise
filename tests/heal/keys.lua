@@ -110,7 +110,7 @@ test("hover keys: entering a frame binds its keys to it, leaving clears them (se
 	C.SetKey(5, "R") -- no spell: not bound
 	local enter, xml = snippet("_onenter")
 	local leave = snippet("_onleave")
-	ok(xml:find('inherits="SecureUnitButtonTemplate, SecureHandlerEnterLeaveTemplate"', 1, true), "the frames run them securely")
+	ok(xml:find('inherits="SecureActionButtonTemplate, SecureHandlerEnterLeaveTemplate"', 1, true), "the frames run them securely")
 	ok(xml:find("for i = 1, " .. C.MAX_KEYS .. " do", 1, true), "the snippet looks at every slot")
 	local hd = handle(b)
 	run(enter, hd)

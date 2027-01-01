@@ -6,6 +6,88 @@ that version's section.
 
 ## Unreleased
 
+Every Pathwise addon gone through against Forever's live client
+(1.60.1.71619), with QuestieDB's newest data (31 December). Not checked in
+game.
+
+### Pathwise Loot: loot for your spec, and fewer empty bosses
+- Show > For my spec: only gear made for your spec, going by each item's own
+  stats, weapon and shield. Pick your spec in the options, or let it follow
+  your talents. Under Everything, gear for another spec says so.
+- 333 of the 368 bosses have loot now (302 before), with 2,410 drops (2,051
+  before). Loot that lies in a boss's chest is listed under the boss.
+- Rares and others: a page after each instance's bosses with what its rare
+  spawns and named monsters drop.
+- The 35 bosses still empty have no drops in any source we can use. They fill
+  in as you play; /pwloot export sends us what you saw.
+
+### Pathwise Gear: icons, and advice that fits level 60
+- Every item card shows the item's icon at once, with its quality as a rim;
+  empty slots show the slot's own picture.
+- Stat weights for level 60 beside the leveling ones, and Hit, Crit, Haste and
+  the other ratings counted in percent, as Forever's items give them.
+- Spell damage of one school only counts for a spec that casts it. Relics only
+  count for the class that carries them.
+- Best in Slot no longer tells you to chase something worse than what you
+  wear, and no longer calls it best in slot when it lands in your bags. Rings
+  go against the weaker one, and a one-hander and off hand against your
+  two-hander together.
+
+### Pathwise Heal
+- Each raid group is its own column, and someone who joins in the middle of a
+  fight has a frame.
+- Fading out of range works again in a fight.
+- "Hide the game's frames" hides the party frames too.
+- Clicks use the game's own action button, and learning a spell no longer
+  resets clicks it doesn't change.
+- Much less work per health change in a raid.
+- Button 5 for Priests is Divine Grace (no class has Binding Heal in Forever);
+  Holy Paladins get Light's Vigil on Shift + middle.
+
+### Pathwise UI
+- Your buffs, your target's and your party's keep showing and counting down
+  in a fight, drawn by the game's own aura display.
+- Cooldowns on the action bars keep running in a fight.
+- The button to leave a vehicle or flight and a shaman's totems no longer
+  vanish with the game's frames. Quick Keybind works on Pathwise's bars.
+- Nameplates: an interrupted cast turns red, and casts that can't be
+  interrupted keep their color in a fight.
+- Korean and Chinese use the game's font, as ours has none of their letters.
+- Dragging a slider in the options no longer lets go by itself, and a fight
+  that starts while you move frames puts them back to work.
+- Exalted shows the faction's name on a full bar.
+
+### Pathwise Encounters
+- Hyjal Summit and The Barrow Deeps are recognised, boss by boss.
+- Every timer bar has its own picture.
+- A break the game won't send to the group says so, and groups made by the
+  Group Finder get it too.
+- The options for the game's own timeline and warnings show only when the
+  game has them.
+
+### Pathwise: Leveling & Professions
+- Quests, monsters and items brought up to date. The Mount Hyjal routes take
+  two quests only once they are open.
+- At 60 a route no longer waits at "Grind to 60", and the guide no longer
+  counts XP.
+- Setting your hearthstone finishes its step in every language, and a "go to"
+  step ends where it leads with the arrow and compass hidden too.
+- A recipe you just learned is known at once, and looking at another player's
+  profession no longer changes your own list.
+- The quest item button can no longer get the guide blocked in a fight.
+
+### Pathwise Bags
+- Escape closes the bags without opening the game menu. A mailbox or vendor
+  closes only the bags it opened.
+- "Sold N items" counts what the vendor really took.
+- Loot shows up during a fight, new items keep their glow until you've looked,
+  and locked items are grey.
+
+### Pathwise Insights
+- A /reload or quick relog goes on with the same session.
+- Kills in dungeons count, and time at 60 no longer lowers your XP per hour.
+- Old trails are thinned, so the saved file stays small.
+
 ## 0.3.35 (2026-12-23)
 
 Brought up to date with Forever's live client (1.60.1.71619). Not checked in

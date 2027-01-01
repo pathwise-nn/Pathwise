@@ -58,7 +58,8 @@ C.CATEGORIES = {} -- filled by the addon's Pages.lua
 --                                           note in the corner, a diamond on the right.
 --                                           card = { title, sub, corner, cornerColor,
 --                                           chosen, mark, markTip, dim, onClick(button),
---                                           onMark(), half, titleColor }. half: two in a
+--                                           onMark(), half, titleColor, icon }. icon: for a
+--                                           card without an item (an empty slot). half: two in a
 --                                           row, side by side. Hover: the game's item tooltip;
 --                                           Shift- or Ctrl-click: the game's own.
 --       { "meter", label, share, text }     a bar filled to a share (0 to 1), its label over
@@ -314,9 +315,8 @@ function makers.item()
 	local holder = CreateFrame("Frame", nil, b)
 	holder:SetSize(34, 34)
 	holder:SetPoint("LEFT", 6, 0)
-	local rim = holder:CreateTexture(nil, "BACKGROUND")
-	rim:SetAllPoints()
-	rim:SetColorTexture(0, 0, 0, 1)
+	b.rim = holder:CreateTexture(nil, "BACKGROUND") -- the item's quality, as on the game's own slots
+	b.rim:SetAllPoints()
 	b.icon = holder:CreateTexture(nil, "ARTWORK")
 	b.icon:SetPoint("TOPLEFT", 1, -1)
 	b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -367,17 +367,18 @@ function makers.item()
 	return b
 end
 
+local function texture(t) t = ns.Readable(t) return t ~= 0 and t ~= "" and t or nil end
 local function itemFacts(link)
 	local id = tonumber(tostring(link):match("item:(%d+)"))
 	local I = C_Item
 	local name, full, quality, icon
 	if I and I.GetItemInfo then
 		local ok, n, l, q, _, _, _, _, _, _, tex = pcall(I.GetItemInfo, id or link)
-		if ok then name, full, quality, icon = ns.Readable(n), ns.Readable(l), ns.Readable(q), ns.Readable(tex) end
+		if ok then name, full, quality, icon = ns.Readable(n), ns.Readable(l), ns.Readable(q), texture(tex) end
 	end
 	if not icon and id and I and I.GetItemIconByID then
 		local ok, tex = pcall(I.GetItemIconByID, id)
-		icon = ok and ns.Readable(tex) or nil
+		icon = ok and texture(tex) or nil -- known before the item itself has loaded
 	end
 	return name, full or link, quality, icon
 end
@@ -820,7 +821,7 @@ function C.Render()
 			local card = r[3] or {}
 			local name, link, quality, icon = itemFacts(r[2])
 			b.pwCard, b.pwLink, b.pwChosen = card, link, card.chosen and true or false
-			b.icon:SetTexture(icon or QUESTION)
+			b.icon:SetTexture(icon or card.icon or QUESTION)
 			b.corner:SetText(card.corner or "")
 			T.TextColor(b.corner, card.cornerColor or "accent")
 			local cw = (card.corner and card.corner ~= "") and ((b.corner:GetStringWidth() or 0) + 8) or 0
@@ -831,6 +832,8 @@ function C.Render()
 			local qc = card.titleColor and T.Color(card.titleColor) or qualityColor(quality)
 			T.TextColor(b.name, qc)
 			b.dot:SetVertexColor(qc[1], qc[2], qc[3], 1)
+			local rc = (quality or 0) >= 2 and qualityColor(quality) or nil
+			b.rim:SetColorTexture(rc and rc[1] or 0, rc and rc[2] or 0, rc and rc[3] or 0, 1)
 			b.sub:SetWidth(math.max(40, room - 13))
 			b.sub:SetText(card.sub or "")
 			b.mark:SetShown(card.mark ~= nil)
@@ -1084,9 +1087,13 @@ ns.On("SHOW_CONFIG", function() C.Toggle() end)
 ns.On("SETTING_CHANGED", function(path)
 	if not frame then return end
 	-- Back to the defaults, or another profile: its size too.
-	if path == "*" or path == "config.*" or path == "profile.shared" then frame:SetSize(C.Size()) end
-	if frame:IsShown() then C.Render() end
+	if path == "*" or path == "config.*" then frame:SetSize(C.Size()) end
+	if not frame:IsShown() then return end
+	if T.sliderHeld then C.waiting = true else C.Render() end
 end)
+function T.OnSliderDone()
+	if C.waiting and frame and frame:IsShown() then C.waiting = nil C.Render() end
+end
 -- A font came late: the page is laid out again with its real sizes.
 ns.On("FONTS_READY", function() if frame and frame:IsShown() then C.Render() end end)
 ns.On("MOVE_MODE", function(on)

@@ -299,7 +299,7 @@ local function drawPlan(prof, rank, cap, chapters)
 
 	local pw, y = W.pageW, 0
 	if rank and rank >= goal then
-		y = line(y, 0, pw, (ns.L("You have %d already. Pick a higher goal above.")):format(goal), "body", "text2")
+		y = line(y, 0, pw, (gi == #chapters and ns.L("You have %d: nothing left to level here.") or ns.L("You have %d already. Pick a higher goal above.")):format(goal), "body", "text2")
 		return Book.Fit(y)
 	end
 	local p = plan(prof, rank, goal)

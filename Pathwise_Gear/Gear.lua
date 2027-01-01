@@ -1,6 +1,7 @@
 -- Pathwise Gear: is this item an upgrade for me?
 --
---   Gear.Score(link) -> score | nil         the item's value under the weights in use
+--   Gear.Score(link, level) -> score | nil   the item's value under the weights in use (at that level; yours)
+--   Gear.Stats(link) -> { [key] = amount } | nil   its stats, the percent ones in percent (Weights.lua's units)
 --   Gear.Compare(link) -> { score, old, delta, pct, slot, empty, usable, reason, minLevel } | nil
 --   Gear.IsUpgrade(link) -> bool, pct, slot  wearable now and at least gear.minUpgrade % better
 --   Gear.Verdict(link) -> { grade, pct, slot, minLevel, changes } | nil   how much better or worse:
@@ -10,7 +11,8 @@
 --   Gear.Changes(link, slot) -> { { key, diff, value }, ... }   the stats that make the difference
 --   Gear.Spec() -> key, label, how ("auto" | "chosen")
 --   Gear.Mix() -> { { spec, points, share }, ... }   your talent trees, most points first
---   Gear.Weights() -> weights, name, source ("pathwise" | "imported")
+--   Gear.Weights(level) -> weights, name, source ("pathwise" | "imported")
+--       Pathwise's are for levelling below 60 and for raids at 60.
 --       Following your talents, the weights are your trees' mixed by their
 --       points (21 Frost / 9 Fire: 70% Frost's, 30% Fire's).
 --   Gear.ImportScale(text) -> scale | nil, err   custom weights, pasted
@@ -107,39 +109,72 @@ local STATS = {
 	ITEM_MOD_STRENGTH_SHORT = "str", ITEM_MOD_AGILITY_SHORT = "agi", ITEM_MOD_STAMINA_SHORT = "sta",
 	ITEM_MOD_INTELLECT_SHORT = "int", ITEM_MOD_SPIRIT_SHORT = "spi", RESISTANCE0_NAME = "armor",
 	ITEM_MOD_HEALTH_SHORT = "health", ITEM_MOD_MANA_SHORT = "mana",
-	ITEM_MOD_DAMAGE_PER_SECOND_SHORT = "dps",
+	ITEM_MOD_DAMAGE_PER_SECOND_SHORT = "dps", ITEM_MOD_EXTRA_ARMOR_SHORT = "armor",
 	ITEM_MOD_ATTACK_POWER_SHORT = "ap", ITEM_MOD_RANGED_ATTACK_POWER_SHORT = "rap",
-	ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = "sp", ITEM_MOD_SPELL_POWER_SHORT = "sp",
+	ITEM_MOD_MELEE_ATTACK_POWER_SHORT = "ap", ITEM_MOD_FERAL_ATTACK_POWER_SHORT = "feral",
+	-- "Spell Power" is damage and healing; the other two are one of them.
+	ITEM_MOD_SPELL_POWER_SHORT = "power", ITEM_MOD_SPELL_DAMAGE_DONE_SHORT = "sp",
 	ITEM_MOD_SPELL_HEALING_DONE_SHORT = "heal",
+	ITEM_MOD_HOLY_DAMAGE_DONE_SHORT = "spHoly", ITEM_MOD_FIRE_DAMAGE_DONE_SHORT = "spFire",
+	ITEM_MOD_NATURE_DAMAGE_DONE_SHORT = "spNature", ITEM_MOD_FROST_DAMAGE_DONE_SHORT = "spFrost",
+	ITEM_MOD_SHADOW_DAMAGE_DONE_SHORT = "spShadow", ITEM_MOD_ARCANE_DAMAGE_DONE_SHORT = "spArcane",
+	ITEM_MOD_SPELL_PENETRATION_SHORT = "pierce",
 	ITEM_MOD_MANA_REGENERATION_SHORT = "mp5", ITEM_MOD_POWER_REGEN0_SHORT = "mp5",
 	ITEM_MOD_HEALTH_REGEN_SHORT = "hp5", ITEM_MOD_HEALTH_REGENERATION_SHORT = "hp5",
 	ITEM_MOD_CRIT_RATING_SHORT = "crit", ITEM_MOD_CRIT_MELEE_RATING_SHORT = "crit",
 	ITEM_MOD_HIT_RATING_SHORT = "hit", ITEM_MOD_HIT_MELEE_RATING_SHORT = "hit",
 	ITEM_MOD_CRIT_SPELL_RATING_SHORT = "spellCrit", ITEM_MOD_HIT_SPELL_RATING_SHORT = "spellHit",
+	ITEM_MOD_CRIT_RANGED_RATING_SHORT = "rangedCrit", ITEM_MOD_HIT_RANGED_RATING_SHORT = "rangedHit",
 	ITEM_MOD_DEFENSE_SKILL_RATING_SHORT = "defense", ITEM_MOD_DODGE_RATING_SHORT = "dodge",
 	ITEM_MOD_PARRY_RATING_SHORT = "parry", ITEM_MOD_BLOCK_RATING_SHORT = "block",
 	ITEM_MOD_BLOCK_VALUE_SHORT = "blockValue",
-	-- UNVERIFIED on Forever: the names later WoW clients use for Haste and
-	-- Expertise. Forever has both stats, but no beta item with them has been
-	-- checked yet (/dump C_Item.GetItemStats(link) on one would settle it).
-	-- A name the client never sends simply never matches.
 	ITEM_MOD_HASTE_RATING_SHORT = "haste", ITEM_MOD_EXPERTISE_RATING_SHORT = "expertise",
 }
 Gear.STATS = STATS
 
 local RANGED = { INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true }
 
+-- An item gives points of Hit, Crit and the like (10 Hit is 1%, 14 Crit is
+-- 1%), though its tooltip shows percent. -> how many points make 1%, or nil
+-- for a stat that is not a percent: the client's own answer, else its table
+-- (Weights.lua).
+local perPercent = {}
+function Gear.Rating(key)
+	local points = W.RATING[key]
+	if not points then return nil end
+	if not perPercent[key] then
+		local f, i = GetCombatRatingBonusForCombatRatingValue, W.RATING_INDEX[key]
+		if f and i then
+			local ok, pct = pcall(f, i, points)
+			pct = ok and readable(pct)
+			if type(pct) == "number" and pct > 0 then points = points / pct end
+		end
+		perPercent[key] = points
+	end
+	return perPercent[key]
+end
+
+local statsOf, kept = {}, 0 -- link -> stats: an item's never change once the game has loaded it
 function Gear.Stats(link)
+	if statsOf[link or 0] then return statsOf[link] end
 	local raw = Client.Stats(link)
 	if not raw then return nil end
 	local out = {}
 	for k, v in pairs(raw) do
 		local key = STATS[k]
-		if key and type(v) == "number" then out[key] = (out[key] or 0) + v end
+		v = key and readable(v)
+		if type(v) == "number" then
+			local points = Gear.Rating(key)
+			out[key] = (out[key] or 0) + (points and v / points or v)
+		end
 	end
 	-- A ranged weapon's DPS is ranged DPS.
 	local equipLoc = Client.Info(link)
 	if out.dps and RANGED[equipLoc] then out.rdps, out.dps = out.dps, nil end
+	if equipLoc then
+		if kept >= 6000 then statsOf, kept = {}, 0 end
+		statsOf[link], kept = out, kept + 1
+	end
 	return out
 end
 
@@ -156,7 +191,8 @@ function Gear.Spec()
 	end
 	local tree = Client.TalentTree()
 	local specs = W.Specs(class)
-	local s = (tree and specs[tree]) or W.Spec(class, W.DEFAULT[class])
+	local s = tree and specs[tree]
+	if not s or s.tree == false then s = W.Spec(class, W.DEFAULT[class]) end
 	if not s then return nil end
 	return s.key, s.label, "auto"
 end
@@ -207,21 +243,57 @@ function Gear.Mix()
 	return out
 end
 
-local mixed -- the mixed weights, until the talents or settings change
-function Gear.Weights()
+-- A pasted scale in Weights.lua's units. Guide sites give Hit, Crit and the
+-- like either per point (Forever's: about as much as a point of Strength) or
+-- per 1% (Classic's: many times that); the scale itself tells which.
+local BASE = { "str", "agi", "sta", "int", "spi", "ap", "rap", "sp", "heal", "power" }
+local function perPoint(weights)
+	local top, most = 0, 0
+	for _, k in ipairs(BASE) do top = math.max(top, weights[k] or 0) end
+	for k in pairs(W.RATING) do most = math.max(most, weights[k] or 0) end
+	return top > 0 and most > 0 and most < 5 * top
+end
+local function scaleWeights(scale)
+	local out = {}
+	local points = scale.perPoint
+	if points == nil then points = perPoint(scale.weights) end
+	for k, v in pairs(scale.weights) do out[k] = v * (points and Gear.Rating(k) or 1) end
+	out.power = W.Power(out)
+	if not (out.sp or out.heal) then out.sp = out.power end -- only "SpellPower" was given
+	out.hit, out.crit = out.hit or out.spellHit, out.crit or out.spellCrit
+	out.rangedHit, out.rangedCrit = out.rangedHit or out.hit, out.rangedCrit or out.crit
+	local spec = W.Spec(Client.Class(), (Gear.Spec()))
+	for _, school in ipairs(spec and spec.schools or {}) do out[school] = out[school] or out.sp end
+	return out
+end
+
+-- The weights in use, until the talents, level or settings change. One set
+-- for levelling, one for level 60.
+local inUse = {}
+function Gear.Weights(level)
+	level = level or Client.Level()
+	local at = level >= W.MAX_LEVEL and "max" or "level"
+	local u = inUse[at]
+	if u then return u[1], u[2], u[3] end
 	local imported = chosenScale()
-	if imported then return imported.weights, imported.name, "imported" end
-	local class = Client.Class()
-	local key, label, how = Gear.Spec()
-	local mix = how == "auto" and Gear.Mix() or {}
-	if #mix < 2 then return W.For(class, key) or {}, label or "?", "pathwise" end
-	if not mixed then
-		mixed = {}
-		for _, m in ipairs(mix) do
-			for k, v in pairs(W.For(class, m.spec.key) or {}) do mixed[k] = (mixed[k] or 0) + v * m.share end
+	if imported then
+		u = { scaleWeights(imported), imported.name, "imported" }
+	else
+		local class = Client.Class()
+		local key, label, how = Gear.Spec()
+		local mix = how == "auto" and Gear.Mix() or {}
+		local w
+		if #mix < 2 then w = W.For(class, key, level) or {}
+		else
+			w = {}
+			for _, m in ipairs(mix) do
+				for k, v in pairs(W.For(class, m.spec.key, level) or {}) do w[k] = (w[k] or 0) + v * m.share end
+			end
 		end
+		u = { w, label or "?", "pathwise" }
 	end
-	return mixed, label or "?", "pathwise"
+	inUse[at] = u
+	return u[1], u[2], u[3]
 end
 
 -- Stat names a player may paste (plain names, and the names the common
@@ -229,11 +301,12 @@ end
 -- ignored and reported.
 local STAT_NAMES = {
 	strength = { "str" }, agility = { "agi" }, stamina = { "sta" }, intellect = { "int" }, spirit = { "spi" },
-	armor = { "armor" }, ap = { "ap" }, rap = { "rap" }, spelldamage = { "sp" }, spellpower = { "sp" },
+	armor = { "armor" }, ap = { "ap" }, rap = { "rap" }, spelldamage = { "sp" }, spellpower = { "power" },
 	healing = { "heal" }, mp5 = { "mp5" }, hp5 = { "hp5" }, critrating = { "crit" }, hitrating = { "hit" },
 	spellcritrating = { "spellCrit" }, spellhitrating = { "spellHit" }, defenserating = { "defense" },
 	dodgerating = { "dodge" }, parryrating = { "parry" }, blockrating = { "block" }, blockvalue = { "blockValue" },
-	hasterating = { "haste" }, expertiserating = { "expertise" },
+	hasterating = { "haste" }, expertiserating = { "expertise" }, spellpenetration = { "pierce" }, spellpiercing = { "pierce" },
+	feralap = { "feral" }, feralattackpower = { "feral" },
 	-- Plain names for typing weights by hand.
 	str = { "str" }, agi = { "agi" }, sta = { "sta" }, int = { "int" }, spi = { "spi" },
 	attackpower = { "ap" }, rangedattackpower = { "rap" }, crit = { "crit" }, hit = { "hit" },
@@ -248,7 +321,8 @@ local STAT_NAMES = {
 -- optionally named ("My frost": Intellect=1.2, ...), or the common
 -- "( Pawn: v1: "Name": Class=Mage, Strength=1.5, ... )" string many guide
 -- sites share. Only the text is read; no other addon is used.
--- -> { name, class, weights, ignored = { names } } or nil, reason.
+-- -> { name, class, weights, ignored = { names }, perPoint } or nil, reason.
+-- perPoint: its Hit, Crit and the like are per point, not per 1%.
 function Gear.ParseScale(text)
 	if type(text) ~= "string" or text:match("^%s*$") then return nil, "Paste some weights first." end
 	local body = text:match("[Pp]awn%s*:%s*v1%s*:(.*)") or text
@@ -256,6 +330,7 @@ function Gear.ParseScale(text)
 	local name = body:match('^%s*"([^"]*)"%s*:') or "Custom weights"
 	body = body:gsub('^%s*"[^"]*"%s*:', "")
 	local weights, ignored, class = {}, {}, nil
+	local rated, plain = false, false
 	for key, value in body:gmatch("([%w_]+)%s*=%s*([^,%)]+)") do
 		local lower = key:lower()
 		if lower == "class" then
@@ -265,6 +340,8 @@ function Gear.ParseScale(text)
 			local to = STAT_NAMES[lower]
 			if n and to then
 				for _, k in ipairs(to) do weights[k] = n end
+				-- "Crit" typed by hand is per 1%, as the page asks for it.
+				if W.RATING[to[1]] then if lower:find("rating", 1, true) then rated = true else plain = true end end
 			elseif n then
 				ignored[#ignored + 1] = key
 			end
@@ -272,7 +349,7 @@ function Gear.ParseScale(text)
 	end
 	if not next(weights) then return nil, "No stats Pathwise knows were found in it (write them like Intellect=1.2, Stamina=0.5)." end
 	if class == "DEATHKNIGHT" or class == "DEMONHUNTER" or class == "MONK" or class == "EVOKER" then class = nil end
-	return { name = name, class = class, weights = weights, ignored = ignored }
+	return { name = name, class = class, weights = weights, ignored = ignored, perPoint = rated and not plain and perPoint(weights) or false }
 end
 
 function Gear.ImportScale(text)
@@ -283,7 +360,7 @@ function Gear.ImportScale(text)
 	for _, s in ipairs(S.Get("gear.scales") or {}) do
 		if not (s.name == scale.name and s.class == scale.class) then list[#list + 1] = s end
 	end
-	list[#list + 1] = { name = scale.name, class = scale.class, weights = scale.weights }
+	list[#list + 1] = { name = scale.name, class = scale.class, weights = scale.weights, perPoint = scale.perPoint }
 	S.Set("gear.scales", list)
 	if scale.class == Client.Class() then Gear.UseScale(scale.name) end
 	return scale
@@ -296,11 +373,13 @@ end
 local ANY_ARMOR = { INVTYPE_NECK = true, INVTYPE_FINGER = true, INVTYPE_TRINKET = true, INVTYPE_CLOAK = true, INVTYPE_HOLDABLE = true }
 local DUAL_WIELD = 674
 
--- -> usable, reason ("armor" | "weapon" | "shield" | "level"), minLevel
-function Gear.Usable(link)
+-- At a level: yours when left out.
+-- -> usable, reason ("armor" | "weapon" | "shield" | "relic" | "level"), minLevel
+function Gear.Usable(link, level)
 	local equipLoc, classID, subclassID, minLevel = Client.Info(link)
 	if not equipLoc or equipLoc == "" then return false, "slot" end
-	local class, level = Client.Class(), Client.Level()
+	local class = Client.Class()
+	level = level or Client.Level()
 	local wear = W.WEAR[class]
 	if not wear then return true end
 	if classID == 4 and not ANY_ARMOR[equipLoc] then
@@ -309,6 +388,8 @@ function Gear.Usable(link)
 		elseif subclassID and subclassID >= 1 and subclassID <= 4 then
 			local best = (wear.at40 and level >= 40) and wear.at40 or wear.armor
 			if subclassID > best then return false, "armor" end
+		elseif subclassID and subclassID >= 7 and subclassID <= 9 then
+			if wear.relic ~= subclassID then return false, "relic" end
 		end
 	elseif classID == 2 then
 		if not wear.weapons[subclassID] then return false, "weapon" end
@@ -321,13 +402,12 @@ end
 -- Scoring and comparing
 ---------------------------------------------------------------------------
 
-function Gear.Score(link)
+function Gear.Score(link, level)
 	local stats = Gear.Stats(link)
 	if not stats then return nil end
-	local w = Gear.Weights()
+	local w = Gear.Weights(level)
 	local s = 0
 	for k, v in pairs(stats) do s = s + v * (w[k] or 0) end
-	-- A caster's school damage counts too when the weights name the school.
 	return s
 end
 
@@ -344,9 +424,11 @@ Gear.SLOT_NAMES = { "Head", "Neck", "Shoulder", "Shirt", "Chest", "Waist", "Legs
 	"Finger", "Finger", "Trinket", "Trinket", "Back", "Main hand", "Off hand", "Ranged" }
 
 local cache = {}
-function Gear.Clear()
-	cache, mixed = {}, nil
-	S.Fire("GEAR_UPDATED")
+-- why: "items" when only an item's details arrived from the game.
+function Gear.Clear(why)
+	cache = {}
+	if why ~= "items" then inUse = {} end
+	S.Fire("GEAR_UPDATED", why)
 end
 
 local function equippedScore(slot)
@@ -450,7 +532,17 @@ function Gear.Changes(link, slot, oldLink)
 end
 
 -- Clear the verdicts when what they depend on changes.
-for _, ev in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED", "GET_ITEM_INFO_RECEIVED" }) do
+for _, ev in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_TALENT_UPDATE", "CHARACTER_POINTS_CHANGED" }) do
 	S.RegisterEvent(ev, function() Gear.Clear() end)
 end
-S.On("SETTING_CHANGED", function(path) if type(path) == "string" and path:find("^gear%.") then cache, mixed = {}, nil end end)
+-- Items arrive in bursts (a full bag, the Auction House): once for a burst.
+local arriving = false
+S.RegisterEvent("GET_ITEM_INFO_RECEIVED", function()
+	if arriving then return end
+	arriving = true
+	local function run() arriving = false Gear.Clear("items") end
+	if C_Timer and C_Timer.After then C_Timer.After(0.2, run) else run() end
+end)
+S.On("SETTING_CHANGED", function(path)
+	if type(path) == "string" and (path == "*" or path:find("^gear")) then cache, inUse = {}, {} end
+end)

@@ -899,7 +899,7 @@ local function drawCards(b, list, ch, rank)
 		y = y + 6
 	end
 	for _, n in ipairs(b.notes or {}) do y = line(y, 0, pw, n, "small", "muted") + 2 end
-	local src = ns.L("From wow-professions.com's Forever guide, written on the beta")
+	local src = ns.L("From wow-professions.com's Forever guide, read in November 2026")
 	if b.untestedFrom then src = src .. (ns.L(", not tested there from %d")):format(b.untestedFrom) end
 	y = line(y + 2, 0, pw, src .. ns.L(". Recipes, colours and materials: the Forever client's own data; green is an estimate."), "small", "muted")
 	return y

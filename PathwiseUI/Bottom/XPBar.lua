@@ -43,6 +43,8 @@ function X.Data()
 	local f = get and call(get)
 	if type(f) == "table" and f.name then
 		local lo, hi, at = f.currentReactionThreshold or 0, f.nextReactionThreshold or 1, f.currentStanding or 0
+		-- Exalted (or any standing with nothing above it): a full bar, no numbers.
+		if (f.reaction or 0) >= 8 or hi <= lo then return { kind = "rep", cur = 1, max = 1, name = f.name, reaction = f.reaction, full = true } end
 		return { kind = "rep", cur = at - lo, max = math.max(1, hi - lo), name = f.name, reaction = f.reaction }
 	end
 	return nil
@@ -59,6 +61,7 @@ local function grouped(n)
 end
 function X.Text(d)
 	if not d then return "" end
+	if d.full then return d.name end
 	local pct = math.floor(d.cur / d.max * 100 + 0.5)
 	if d.kind == "xp" then
 		local t = ("Level %d  ·  %s / %s (%d%%)"):format(d.level, grouped(d.cur), grouped(d.max), pct)

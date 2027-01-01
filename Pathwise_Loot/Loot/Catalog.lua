@@ -5,9 +5,17 @@
 --       instance = { map, name, raid, size, levels = { lo, hi } | nil, encounters = { id, ... },
 --                    wings = { { name = s, encounters = { id, ... } }, ... } | nil }
 --   L.Encounter(id) -> { id, name, map, players, npcs, kills, loot = { entry, ... } } | nil
---       entry = { id, data = true | nil, seen = n | nil }   (data: QuestieDB says so; seen: dropped for you)
+--       entry = { id, data = true | nil, seen = n | nil, from = s | nil }   (data: QuestieDB says so; seen:
+--               dropped for you; from: the monster, under "Rares and others")
+--       chest = the chest its loot lies in | nil
+--   L.OthersId(map) -> id | nil              the instance's "Rares and others": gear of its monsters that are
+--                                            no boss. A page like a boss's, with an id of its own (never an
+--                                            encounter's), taken by L.Encounter and the wishlist
+--   L.Pages(inst) -> { id, ... }             its bosses, then its OthersId
+--   L.Where(id, item) -> text                "Ragnaros, Molten Core"; for a rare's item, the rare
 --   L.Item(id, quiet) -> { id, name, quality, itemLevel, level, slot, class, subClass, classMask, icon, link, cached }
---   L.Usable(item) -> bool                   your class may use it (as far as the data says)
+--   L.Usable(item) -> bool                   your class may use it (as far as the data says); Spec.lua's
+--                                            L.Fits says whether it is for your spec
 --   L.Search(text) -> { { item = id, encounter = id }, ... }
 --   L.Sources(itemId) -> { encounter id, ... }
 --   L.Report() -> text, bosses, drops        the drops you saw that the data lacks, to send in
@@ -148,12 +156,54 @@ function L.Instance(map)
 end
 function L.Rebuild() instances, byMap = nil, nil end
 
+-- Encounter ids are above zero; an instance's others go by its map's number
+-- below zero.
+function L.OthersId(map) return D.OTHERS and D.OTHERS[map] and -map or nil end
+
+function L.Pages(inst)
+	local out = {}
+	for i, id in ipairs(inst and inst.encounters or {}) do out[i] = id end
+	out[#out + 1] = inst and L.OthersId(inst.map)
+	return out
+end
+
+local function othersPage(id)
+	local rows = D.OTHERS and D.OTHERS[-id]
+	if not rows then return nil end
+	local e = { id = id, name = "Rares and others", map = -id, players = 0, npcs = {}, kills = 0, loot = {}, others = true }
+	local index = {}
+	for _, o in ipairs(rows) do
+		e.npcs[#e.npcs + 1] = o[1]
+		for _, item in ipairs(o[3]) do
+			if index[item] then
+				index[item].from = index[item].from .. ", " .. o[2]
+			else
+				index[item] = { id = item, data = true, from = o[2] }
+				e.loot[#e.loot + 1] = index[item]
+			end
+		end
+	end
+	return e
+end
+
+function L.Where(id, item)
+	local e = id and L.Encounter(id)
+	if not e then return nil end
+	local name = e.name
+	for _, entry in ipairs(e.others and item and e.loot or {}) do
+		if entry.id == item then name = entry.from break end
+	end
+	local inst = e.map and L.Instance(e.map)
+	return inst and (name .. ", " .. inst.name) or name
+end
+
 function L.Encounter(id)
+	if type(id) == "number" and id < 0 then return othersPage(id) end
 	id = L.BossId(id)
 	local row, s = D.ENCOUNTERS[id], seenOf(id)
 	if not row and not s then return nil end
 	local e = { id = id, name = row and row[1] or s.name or ("Boss " .. id), map = row and row[2] or s.map,
-		players = row and row[3] or 0, npcs = {}, kills = s and s.kills or 0, loot = {} }
+		players = row and row[3] or 0, npcs = {}, kills = s and s.kills or 0, loot = {}, chest = D.CHESTS and D.CHESTS[id] }
 	local npcSet = {}
 	for _, n in ipairs(row and row[4] or {}) do npcSet[n] = true e.npcs[#e.npcs + 1] = n end
 	for n in pairs(s and s.npcs or {}) do if not npcSet[n] then e.npcs[#e.npcs + 1] = n end end
@@ -264,12 +314,12 @@ L.WEAR = {
 	WARRIOR = { armor = 4, shield = true, weapons = set(0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 13, 15, 16, 18) },
 	PALADIN = { armor = 4, shield = true, relic = 7, weapons = set(0, 1, 4, 5, 6, 7, 8) },
 	HUNTER = { armor = 3, weapons = set(0, 1, 2, 3, 6, 7, 8, 10, 13, 15, 16, 18) },
-	ROGUE = { armor = 2, weapons = set(2, 3, 4, 7, 13, 15, 16, 18) },
+	ROGUE = { armor = 2, weapons = set(0, 2, 3, 4, 7, 13, 15, 16, 18) },
 	PRIEST = { armor = 1, weapons = set(4, 10, 15, 19) },
 	SHAMAN = { armor = 3, shield = true, relic = 9, weapons = set(0, 1, 4, 5, 10, 13, 15) },
 	MAGE = { armor = 1, weapons = set(7, 10, 15, 19) },
 	WARLOCK = { armor = 1, weapons = set(7, 10, 15, 19) },
-	DRUID = { armor = 2, relic = 8, weapons = set(4, 5, 10, 13, 15) },
+	DRUID = { armor = 2, relic = 8, weapons = set(4, 5, 6, 10, 13, 15) },
 }
 
 -- Can your class use it, ever (the level aside)? The item's own class list
@@ -309,7 +359,22 @@ local function sourcesIndex()
 			table.insert(sources[item], eid)
 		end
 	end
-	for _, list in pairs(sources) do table.sort(list) end
+	for map, rows in pairs(D.OTHERS or {}) do
+		for _, o in ipairs(rows) do
+			for _, item in ipairs(o[3]) do
+				local list = sources[item] or {}
+				sources[item] = list
+				if list[#list] ~= -map then list[#list + 1] = -map end
+			end
+		end
+	end
+	-- Bosses first, then the rares.
+	for _, list in pairs(sources) do
+		table.sort(list, function(a, b)
+			if (a > 0) ~= (b > 0) then return a > 0 end
+			return math.abs(a) < math.abs(b)
+		end)
+	end
 	return sources
 end
 
@@ -340,7 +405,7 @@ function L.Search(text, limit)
 		if name:lower():find(text, 1, true) then out[#out + 1] = { item = item, encounter = eid } end
 	end
 	for _, inst in ipairs(L.Instances()) do
-		for _, eid in ipairs(inst.encounters) do
+		for _, eid in ipairs(L.Pages(inst)) do
 			local e = L.Encounter(eid)
 			for _, entry in ipairs(e and e.loot or {}) do
 				try(entry.id, eid)
@@ -436,8 +501,10 @@ end
 
 -- With Pathwise Gear installed (and the setting on): is it an upgrade for
 -- your spec, and by how much. Needs the client to know the item.
+-- An item made for another spec is no upgrade here, whatever its Stamina.
 function L.Upgrade(item)
 	if not ns.Get("loot.gear") then return false end
+	if L.Fits(item) == false then return false end
 	local G = gear()
 	if not (G and G.IsUpgrade and item.cached) then return false end
 	local ok, up, pct = pcall(G.IsUpgrade, item.link)
@@ -453,6 +520,7 @@ ns.Defaults("loot", {
 	learn = true, -- keep the drops you see
 	tooltip = true, -- "Drops from" on item tooltips
 	gear = true, -- upgrade marks from Pathwise Gear
-	usable = false, -- show only what your class can use
+	usable = false, -- what the browser shows: false everything, true your class's, "spec" your spec's
+	spec = nil, -- per class: { MAGE = "frost", ... } when chosen (Spec.lua)
 	slot = "any",
 })

@@ -37,7 +37,8 @@ function F.Apply(again)
 				original[name] = original[name] or { file, size, flags }
 				local o = original[name]
 				local set
-				if on then set = { cut(name), math.floor(o[2] * scale * 10 + 0.5) / 10, o[3] or "" }
+				if on and T.GAME_FONT_ONLY then set = { o[1], math.floor(o[2] * scale * 10 + 0.5) / 10, o[3] or "" } -- Korean, Chinese: the size only
+				elseif on then set = { cut(name), math.floor(o[2] * scale * 10 + 0.5) / 10, o[3] or "" }
 				else set = { o[1], o[2], o[3] or "" } end
 				if on and again then pcall(font.SetFont, font, o[1], set[2], set[3]) end
 				if pcall(font.SetFont, font, set[1], set[2], set[3]) then n = n + 1 end
@@ -45,7 +46,7 @@ function F.Apply(again)
 		end
 	end
 	-- The fonts the game reads from these when it draws names and chat bubbles.
-	if on then
+	if on and not T.GAME_FONT_ONLY then
 		STANDARD_TEXT_FONT = T.FONTS.regular
 		UNIT_NAME_FONT = T.FONTS.semibold
 	end

@@ -225,7 +225,7 @@ function A.OnTrainer(fresh)
 	if not on("train") or not wantsTraining() then return nil end
 	local money = call(GetMoney) or 0
 	for i = 1, call(GetNumTrainerServices) or 0 do
-		local name, rank, kind = call(GetTrainerServiceInfo, i)
+		local name, kind, _, _, rank = call(GetTrainerServiceInfo, i)
 		local key = tostring(name) .. ":" .. tostring(rank)
 		local cost = call(GetTrainerServiceCost, i) or 0
 		if kind == "available" and cost <= money and not tried[key] then

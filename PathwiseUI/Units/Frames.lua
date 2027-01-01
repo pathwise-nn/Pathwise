@@ -58,6 +58,7 @@ function U.Build()
 			f:SetMovable(true)
 			U.Layout(f)
 			U.Place(f)
+			if want and f.auras then U.AuraBox(f) end -- the fight's rows, made before it (Boxes.lua)
 			if want then
 				if d.unit ~= "player" and RegisterUnitWatch then RegisterUnitWatch(f) else f:Show() end
 				U.Update(f)
@@ -191,7 +192,17 @@ end
 ns.RegisterEvent("PLAYER_REGEN_DISABLED", function()
 	-- Combat: the handles go (the frames stay put until it ends).
 	for _, m in pairs(movers) do m:Hide() end
-	if unlocked then unlocked = false U.pending = true end
+	if unlocked then
+		unlocked = false
+		U.pending = true
+		-- Frames shown only to be moved go back to following their unit (this
+		-- event comes just before the game stops that).
+		if not inCombat() and RegisterUnitWatch then
+			for _, f in pairs(U.frames) do
+				if f.def.unit ~= "player" and ns.Get("units.enabled") and ns.Get("units." .. f.def.key) then RegisterUnitWatch(f) end
+			end
+		end
+	end
 end)
 
 ---------------------------------------------------------------------------
@@ -261,6 +272,22 @@ function U.HideBlizzard()
 			end
 		end
 	end
+	U.KeepTotems()
+end
+
+-- The totems you have down (the game's TotemFrame, with their time left; a
+-- right-click dismisses one) live inside the game's player frame. They move
+-- out beside yours when that goes.
+function U.KeepTotems()
+	local t, mine = _G.TotemFrame, U.frames.player
+	if type(t) ~= "table" or t.pwKept or not mine or not hidden[_G.PlayerFrame] then return end
+	t.pwKept = true
+	local box = t.layoutParent
+	if type(box) == "table" and box.RemoveManagedFrame then pcall(box.RemoveManagedFrame, box, t) end
+	t.ignoreFramePositionManager = true -- the game's layout leaves it where we put it
+	pcall(t.SetParent, t, UIParent)
+	t:ClearAllPoints()
+	t:SetPoint("RIGHT", mine, "LEFT", -6, 0)
 end
 function U.Hidden() return hidden end
 

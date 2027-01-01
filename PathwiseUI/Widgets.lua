@@ -940,8 +940,12 @@ function T.Slider(parent, width, min, max, step, onChange)
 		local v = x and self:ValueAt(x)
 		if v and v ~= self:GetValue() then self:SetValue(v) end
 	end
+	-- T.sliderHeld: this one is being dragged. The options page waits for
+	-- T.OnSliderDone before it draws itself again: that hides every row for a
+	-- moment, which let go of the slider after one step.
 	s:SetScript("OnMouseDown", function(self)
 		self.pwHeld = true
+		T.sliderHeld = self
 		follow(self)
 		self:SetScript("OnUpdate", follow)
 	end)
@@ -949,6 +953,10 @@ function T.Slider(parent, width, min, max, step, onChange)
 		self.pwHeld = false
 		self:SetScript("OnUpdate", nil)
 		if not (self.IsMouseOver and self:IsMouseOver()) then A.Hover(self, false, grow) end
+		if T.sliderHeld == self then
+			T.sliderHeld = nil
+			if T.OnSliderDone then T.OnSliderDone() end
+		end
 	end
 	s:SetScript("OnMouseUp", stop)
 	s:SetScript("OnHide", stop)

@@ -6,10 +6,17 @@
 	     Debuff1..3: the debuffs you can remove (Auras.lua), secure buttons so a
 	     left click on a debuff can cast the spell that removes it.
 	     "useparent*": every other click, and the unit, are the frame's own
-	     (SecureButton_GetModifiedAttribute, Blizzard_FrameXML/SecureTemplates.lua). -->
-	<Button name="PathwiseHeal_DebuffTemplate" virtual="true" inherits="SecureUnitButtonTemplate" hidden="true">
+	     (SecureButton_GetModifiedAttribute, Blizzard_FrameXML/SecureTemplates.lua).
+
+	     SecureActionButtonTemplate, not SecureUnitButtonTemplate: the unit
+	     button's click handler asks the game's own click bindings first, and
+	     drops a "target" or "menu" they don't have, so Ctrl + left and Ctrl +
+	     right did nothing. useOnKeyDown false: a click counts when the button
+	     comes up, whatever the game's "cast on key down" says. -->
+	<Button name="PathwiseHeal_DebuffTemplate" virtual="true" inherits="SecureActionButtonTemplate" hidden="true">
 		<Size x="14" y="14"/>
 		<Attributes>
+			<Attribute name="useOnKeyDown" type="boolean" value="false"/>
 			<Attribute name="useparent*" type="boolean" value="true"/>
 		</Attributes>
 	</Button>
@@ -18,9 +25,10 @@
 	     _onenter and _onleave as secure snippets, in a fight too. Entering
 	     binds each key you set ("pw-key1".."pw-key10") to a click of
 	     "pwkeyN" on this frame; leaving clears them. -->
-	<Button name="PathwiseHeal_ButtonTemplate" virtual="true" inherits="SecureUnitButtonTemplate, SecureHandlerEnterLeaveTemplate">
+	<Button name="PathwiseHeal_ButtonTemplate" virtual="true" inherits="SecureActionButtonTemplate, SecureHandlerEnterLeaveTemplate">
 		<Size x="84" y="40"/>
 		<Attributes>
+			<Attribute name="useOnKeyDown" type="boolean" value="false"/>
 			<Attribute name="_onenter" type="string" value="self:ClearBindings() for i = 1, 10 do local key = self:GetAttribute('pw-key' .. i) if key then self:SetBindingClick(true, key, self, 'pwkey' .. i) end end"/>
 			<Attribute name="_onleave" type="string" value="self:ClearBindings()"/>
 		</Attributes>

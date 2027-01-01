@@ -92,10 +92,21 @@ def measure(text, path, size, width, wrap, max_lines):
 _png = {}
 
 
+# Where the game's own icon would be (an icon's number, or Interface/Icons):
+# its art isn't ours to draw, so a plain tile, not a hole.
+ICON_TILE = "data:image/svg+xml;base64," + base64.b64encode(
+    b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#3a4654"/>'
+    b'<path d="M8 22l6-8 4 5 3-3 4 6z" fill="#6d7d8f"/><circle cx="21" cy="11" r="2.5" fill="#6d7d8f"/></svg>').decode()
+
+
 def texture_uri(path):
+    if isinstance(path, (int, float)):
+        return ICON_TILE
     if not isinstance(path, str):
         return None
     p = path.replace("\\", "/")
+    if re.match(r"(?i)interface/icons/", p):
+        return ICON_TILE
     m = re.match(r"(?i)interface/addons/(.+)$", p)
     if not m:
         return None  # game art: not ours to draw
@@ -203,6 +214,8 @@ def item_html(it, minimap):
         uri = texture_uri(it.get("texture"))
         if not uri:
             return ""
+        if uri == ICON_TILE:
+            return f'<div class="t" style="{style}opacity:{alpha:.3f};background:url({uri}) center/100% 100%"></div>'
         v = lua_list(it.get("vertex"))
         tint = rgba(v, alpha) if v else rgba(None, alpha)
         return (f'<div class="t" style="{style}background:{tint};'
@@ -500,7 +513,7 @@ def main():
             items, mm, errors = run_kit(base, theme or None)
         else:
             items, mm, errors = run_scene(name)
-        with open(os.path.join(OUT, f"{name}.html"), "w") as f:
+        with open(os.path.join(OUT, f"{name}.html"), "w", encoding="utf-8") as f:
             f.write(page(items, name, mm))
         print(f"preview/{name}.html: {len(items)} regions" + (f"  ({len(errors)} errors: {errors[:2]})" if errors else ""))
 

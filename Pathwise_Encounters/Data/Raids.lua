@@ -20,7 +20,8 @@
 -- A phase:      { name, timers = { timer, ... }, after = seconds, next = index }
 --               `after`: the phase ends by itself that long after it began
 --               (else only /pwenc phase N moves on, as the raid sees it).
--- A timer:      { key, spell = id | nil, name, first = { lo, hi }, every = { lo, hi } | nil }
+-- A timer:      { key, spell = id | nil, name, label = text | nil, icon = id | nil, first = { lo, hi }, every = { lo, hi } | nil }
+--               label: shown whatever the game calls the spell.
 --               first: seconds from the phase's start to the first cast;
 --               every: seconds between casts (none: once). A window lo..hi
 --               is shown at its middle, marked as approximate.
@@ -42,6 +43,9 @@ D.RAIDS = {
 	{ key = "aq20", name = "Ruins of Ahn'Qiraj", ids = { 718, 719, 720, 721, 722, 723 } },
 	{ key = "aq40", name = "Ahn'Qiraj Temple", ids = { 709, 710, 711, 712, 713, 714, 715, 716, 717 } },
 	{ key = "naxx", name = "Naxxramas", ids = { 1107, 1110, 1116, 1117, 1112, 1115, 1113, 1109, 1121, 1118, 1111, 1108, 1120, 1119, 1114 } },
+	-- Forever's own, open since 9 December 2026.
+	{ key = "hyjal", name = "Hyjal Summit", ids = { 3337, 3338, 3339, 3340, 3341, 3342, 3343, 3344, 3345, 3346, 3347, 3348, 3349 } },
+	{ key = "barrow", name = "The Barrow Deeps", ids = { 3491, 3483, 3484, 3489, 3486, 3485, 3487, 3490, 3488 } },
 }
 
 local function cm(file) return D.SOURCE_CMANGOS .. ", " .. file end
@@ -84,8 +88,8 @@ D.ENCOUNTERS = {
 	[670] = { name = "Golemagg the Incinerator", raid = "mc", source = cm("molten_core/boss_golemagg.cpp"), phases = { { timers = {} } } },
 	[671] = { name = "Majordomo Executus", raid = "mc", source = cm("molten_core/boss_majordomo_executus.cpp"), phases = { { timers = {
 		{ key = "shield", spell = 20619, name = "Reflection shield", first = { 15, 15 }, every = { 30, 30 } },
-		{ key = "teleport", spell = 20534, name = "Teleport (tank)", first = { 15, 15 }, every = { 25, 30 } },
-		{ key = "teleport2", spell = 20618, name = "Teleport (random)", first = { 30, 30 }, every = { 25, 30 } },
+		{ key = "teleport", spell = 20534, name = "Teleport (tank)", label = "Teleport (tank)", first = { 15, 15 }, every = { 25, 30 } },
+		{ key = "teleport2", spell = 20618, name = "Teleport (random)", label = "Teleport (random)", first = { 30, 30 }, every = { 25, 30 } },
 	} } } },
 	-- Ragnaros: up for 3 minutes, then under the lava for about 93 s while his
 	-- Sons of Flame fight, then up again (the script's phase changes). When
@@ -93,14 +97,14 @@ D.ENCOUNTERS = {
 	[672] = { name = "Ragnaros", raid = "mc", source = cm("molten_core/boss_ragnaros.cpp"), phases = {
 		{ name = "Ragnaros", after = 180, next = 2, timers = {
 			{ key = "wrath", spell = 20566, name = "Wrath of Ragnaros", first = { 30, 30 }, every = { 25, 25 } },
-			{ key = "submerge", spell = 21107, name = "Submerge", first = { 180, 180 } },
+			{ key = "submerge", spell = 21107, name = "Submerge", label = "Submerge", first = { 180, 180 } },
 		} },
 		{ name = "Sons of Flame", after = 93.5, next = 3, timers = {
-			{ key = "emerge", spell = 20568, name = "Ragnaros emerges", first = { 93.5, 93.5 } },
+			{ key = "emerge", spell = 20568, name = "Ragnaros emerges", label = "Ragnaros emerges", first = { 93.5, 93.5 } },
 		} },
 		{ name = "Ragnaros", after = 180, next = 2, timers = {
 			{ key = "wrath", spell = 20566, name = "Wrath of Ragnaros", first = { 20, 20 }, every = { 25, 25 } },
-			{ key = "submerge", spell = 21107, name = "Submerge", first = { 180, 180 } },
+			{ key = "submerge", spell = 21107, name = "Submerge", label = "Submerge", first = { 180, 180 } },
 		} },
 	} },
 
@@ -116,11 +120,12 @@ D.ENCOUNTERS = {
 		} },
 		{ name = "Phase 2 (in the air)", timers = {
 			-- The script summons a wave as she lifts off, then about every 90 s.
-			{ key = "whelps", name = "Whelps", first = { 90, 90 }, every = { 90, 90 } },
+			{ key = "whelps", name = "Whelps", icon = 134154, first = { 90, 90 }, every = { 90, 90 } },
 		} },
 		{ name = "Phase 3", timers = {
-			-- Bellowing Roar: spell 18431 in the script; not in Forever's SpellName table.
-			{ key = "roar", spell = 18431, name = "Bellowing Roar", first = { 0, 0 }, every = { 15, 45 } },
+			-- Bellowing Roar: spell 18431 in the script, which Forever doesn't
+			-- have; 22686 is its Bellowing Roar.
+			{ key = "roar", spell = 22686, name = "Bellowing Roar", first = { 0, 0 }, every = { 15, 45 } },
 			{ key = "breath", spell = 18435, name = "Flame Breath", first = { 10, 20 }, every = { 10, 20 } },
 			{ key = "knock", spell = 19633, name = "Knock Away", first = { 10, 20 }, every = { 25, 40 } },
 		} },
@@ -142,6 +147,17 @@ D.BOSSES = {
 	[1112] = "Heigan the Unclean", [1115] = "Loatheb", [1113] = "Instructor Razuvious", [1109] = "Gothik the Harvester",
 	[1121] = "The Four Horsemen", [1118] = "Patchwerk", [1111] = "Grobbulus", [1108] = "Gluth", [1120] = "Thaddius",
 	[1119] = "Sapphiron", [1114] = "Kel'Thuzad",
+	[3337] = "Bandalar, Summit Guardian", [3338] = "Old Gloomlurker", [3339] = "Time-Lost Battalion",
+	[3340] = "Sylvestris and Stormwraith", [3341] = "Priestess of the Eclipse", [3342] = "The Restoration of Ala'ro",
+	[3343] = "Tracker Stillwind", [3344] = "Ancient of Decay", [3345] = "Gharalis the Abyssal", [3346] = "Kathris the Haunted",
+	[3347] = "Council of Thorns", [3348] = "Nythus the Dreambound", [3349] = "The Wild King",
+	[3491] = "Chillhowl", [3483] = "Well of Sorrow", [3484] = "Amethrax", [3489] = "Khalith the Dreadspinner",
+	[3486] = "Elder Tangleclaw", [3485] = "Torment of the Sayaad", [3487] = "Del'lynar Songwood", [3490] = "Sonya Darkhallow",
+	[3488] = "Umbrinoth",
+	-- The Scarlet Enclave: in the client's table; not known to be open, so
+	-- it is no raid in the list above.
+	[3185] = "Balnazzar", [3186] = "Solistrasza", [3187] = "Beatrix", [3188] = "Reborn Council", [3189] = "Caldoran",
+	[3190] = "Lillian Voss", [3196] = "Beastmaster", [3197] = "Mason",
 }
 
 -- The raid an encounter id belongs to, or nil (a dungeon or world boss).

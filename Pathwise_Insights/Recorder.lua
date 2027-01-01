@@ -35,7 +35,7 @@ local MAX_STEPS = 1000 -- the oldest step records go first
 local MAX_SESSIONS = 300
 local MAX_QUESTS = 800 -- quest records kept (the newest)
 local MAX_DEATHS = 300
-local MAX_TRAIL = 12000 -- points per continent; past it, every other one goes
+local MAX_TRAIL = 5000 -- points per map; past it, every other one goes (the page draws 2,500 at most)
 local HITCH = 2 -- a frame longer than this (a loading screen) is not counted
 local GRID = 100 -- heat map cells across a continent
 local TRAIL_STEP = 0.002 -- a trail point at least this far (of the continent) from the last
@@ -237,7 +237,7 @@ local function targets(log)
 	out[#out + 1] = bucket(log.levels, level())
 	if session then out[#out + 1] = session end
 	if here and not here.taxi then
-		out[#out + 1] = bucket(list(log.heat, here.cont), here.cell)
+		if here.cont then out[#out + 1] = bucket(list(log.heat, here.cont), here.cell) end
 		if here.zone then out[#out + 1] = bucket(list(log.heat, here.zone), here.zcell) end
 	end
 	return out
@@ -425,6 +425,16 @@ local function mapName(map)
 	return info and info.name or ("Map " .. map)
 end
 
+-- Every other point until the trail is within MAX_TRAIL.
+local function thin(trail)
+	while #trail > MAX_TRAIL * 3 do
+		local kept = {}
+		for i = 1, #trail, 6 do kept[#kept + 1], kept[#kept + 2], kept[#kept + 3] = trail[i], trail[i + 1], trail[i + 2] end
+		trail = kept
+	end
+	return trail
+end
+
 -- A trail point on map `map`, when far enough from the last one.
 local function addPoint(log, map, x, y, taxi, step)
 	local trail = list(log.trail, map)
@@ -435,10 +445,20 @@ local function addPoint(log, map, x, y, taxi, step)
 	trail[n + 1] = math.floor(x * 10000 + 0.5)
 	trail[n + 2] = math.floor(y * 10000 + 0.5)
 	trail[n + 3] = taxi and 1 or 0
-	if #trail > MAX_TRAIL * 3 then
-		local kept = {}
-		for i = 1, #trail, 6 do kept[#kept + 1], kept[#kept + 2], kept[#kept + 3] = trail[i], trail[i + 1], trail[i + 2] end
-		log.trail[map] = kept
+	if #trail > MAX_TRAIL * 3 then log.trail[map] = thin(trail) end
+end
+
+-- Before the game saves: old trails within the limit, short numbers, no zeros.
+function R.Compact()
+	for _, c in ipairs(R.Characters()) do
+		for map, trail in pairs(c.log.trail) do c.log.trail[map] = thin(trail) end
+		for _, cells in pairs(c.log.heat) do
+			for _, b in pairs(cells) do
+				b.t = math.floor((b.t or 0) * 10 + 0.5) / 10
+				if b.xp == 0 then b.xp = nil end
+				if b.d == 0 then b.d = nil end
+			end
+		end
 	end
 end
 
@@ -452,16 +472,19 @@ local function inZone(cont)
 end
 
 function R.Sample()
+	if mapNow() ~= zone then R.OnZone() end
 	local cont, x, y = onContinent()
-	if not cont then here = nil return end
+	local zoneMap, zx, zy = inZone(cont)
+	if not (cont or zoneMap) then here = nil return end
 	local taxi = call(UnitOnTaxi, "player") == true
 	local log = R.Log()
-	log.conts[cont] = log.conts[cont] or mapName(cont)
-	addPoint(log, cont, x, y, taxi, TRAIL_STEP)
-	local zone, zx, zy = inZone(cont)
-	if zone then
-		log.zonemaps[zone] = log.zonemaps[zone] or mapName(zone)
-		addPoint(log, zone, zx, zy, taxi, ZONE_STEP)
+	if cont then
+		log.conts[cont] = log.conts[cont] or mapName(cont)
+		addPoint(log, cont, x, y, taxi, TRAIL_STEP)
+	end
+	if zoneMap then
+		log.zonemaps[zoneMap] = log.zonemaps[zoneMap] or mapName(zoneMap)
+		addPoint(log, zoneMap, zx, zy, taxi, ZONE_STEP)
 	end
 	-- Yards: from the world position, when the last look was close by.
 	local inst, north, west
@@ -473,7 +496,7 @@ function R.Sample()
 			if log.cur then log.cur.yd = (log.cur.yd or 0) + d end
 		end
 	end
-	here = { cont = cont, cell = cellOf(x, y), zone = zone, zcell = zone and cellOf(zx, zy), taxi = taxi,
+	here = { cont = cont, cell = cont and cellOf(x, y), zone = zoneMap, zcell = zoneMap and cellOf(zx, zy), taxi = taxi,
 		inst = inst, north = north, west = west }
 end
 
@@ -492,11 +515,11 @@ end
 function R.Tick(elapsed)
 	if not elapsed or elapsed <= 0 or elapsed > HITCH then return end
 	since = since + elapsed
-	if since >= SAMPLE and recording() then
-		since = 0
-		R.Sample()
-	end
-	R.Play(elapsed)
+	if since < SAMPLE then return end
+	local sec = since
+	since = 0
+	if recording() then R.Sample() end
+	R.Play(sec)
 end
 
 function R.OnZone()
@@ -546,6 +569,7 @@ local KILL_STRINGS = {
 	"COMBATLOG_XPGAIN_EXHAUSTION5", "COMBATLOG_XPGAIN_EXHAUSTION5_GROUP", "COMBATLOG_XPGAIN_EXHAUSTION5_RAID",
 }
 local killPatterns
+local questAt -- when the last quest was handed in (GetTime)
 -- "%s dies, you gain %d experience." -> "^.+ dies, you gain %d+ experience%."
 local function toPattern(fmt)
 	local out = fmt:gsub("%%%d%$", "%%") -- "%1$s" -> "%s"
@@ -584,7 +608,14 @@ function R.IsKill(text)
 	return false
 end
 function R.OnXPGain(text)
-	if not (recording() and R.IsKill(text)) then return end
+	if not recording() then return end
+	-- In a dungeon the game keeps the text secret; the message still means
+	-- XP: a kill, unless a quest was just handed in.
+	local okSecret, secret = true, false
+	if issecretvalue then okSecret, secret = pcall(issecretvalue, text) end
+	if okSecret and secret then
+		if questAt and GetTime() - questAt < 1 then return end
+	elseif not R.IsKill(text) then return end
 	local log = R.Log()
 	log.kills = log.kills + 1
 	if log.cur then log.cur.k = (log.cur.k or 0) + 1 end
@@ -594,13 +625,15 @@ end
 function R.Start(cleared)
 	local log = R.Log()
 	describe(log)
+	local prev, away = log.sessions[#log.sessions], now() - (log.last or 0)
 	log.last = log.last or now()
 	lastXP = nil
 	R.OnXP()
 	R.OnZone()
 	R.OnSkills()
-	session = { start = now(), t = 0, xp = 0, q = 0 }
-	if recording() then
+	local same = not cleared and prev and away >= 0 and away < 600
+	session = same and prev or { start = now(), t = 0, xp = 0, q = 0 }
+	if recording() and not same then
 		log.sessions[#log.sessions + 1] = session
 		while #log.sessions > MAX_SESSIONS do table.remove(log.sessions, 1) end
 	end
@@ -635,7 +668,8 @@ S.RegisterEvent("PLAYER_DEAD", function() R.OnDead() end)
 S.RegisterEvent("ZONE_CHANGED_NEW_AREA", function() R.OnZone() end)
 S.RegisterEvent("SKILL_LINES_CHANGED", function() R.OnSkills() end)
 S.RegisterEvent("QUEST_ACCEPTED", function(_, q) R.OnAccepted(q) end)
-S.RegisterEvent("QUEST_TURNED_IN", function(_, q, xp) R.OnTurnedIn(q, xp) end)
+S.RegisterEvent("QUEST_TURNED_IN", function(_, q, xp) questAt = GetTime and GetTime() R.OnTurnedIn(q, xp) end)
 S.RegisterEvent("QUEST_REMOVED", function(_, q) R.OnRemoved(q) end)
 S.RegisterEvent("CHAT_MSG_COMBAT_XP_GAIN", function(_, text) R.OnXPGain(text) end)
+S.RegisterEvent("PLAYER_LOGOUT", R.Compact)
 S.On("READY", function() R.Start() end)

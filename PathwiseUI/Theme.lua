@@ -153,6 +153,13 @@ T.FONTS = {
 	semibold = MEDIA .. "Fonts\\Inter-SemiBold.ttf",
 	serif = MEDIA .. "Fonts\\CormorantGaramond-Bold.ttf", -- titles, headings and names
 }
+-- Korean and Chinese: these have none of their letters, so the game's own
+-- font (read now, before any addon changes it), in every cut.
+do
+	local own = ({ koKR = "Fonts\\2002.TTF", zhCN = "Fonts\\ARKai_T.ttf", zhTW = "Fonts\\bLEI00D.ttf" })[GetLocale and GetLocale() or ""]
+	T.GAME_FONT_ONLY = own ~= nil
+	if own then for cut in pairs(T.FONTS) do T.FONTS[cut] = STANDARD_TEXT_FONT or own end end
+end
 T.TYPE = {
 	window = { "semibold", 13, "text" }, title = { "semibold", 15, "text" }, body = { "regular", 13, "text" },
 	meta = { "regular", 12, "text2" }, small = { "regular", 11, "muted" }, label = { "medium", 10, "text2" },

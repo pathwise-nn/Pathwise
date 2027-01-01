@@ -65,9 +65,13 @@ function E.Clock(s)
 	return ("%d:%02d"):format(math.floor(s / 60), s % 60)
 end
 
--- The game's name and icon for a spell, else the data's.
+-- The game's name and icon for a spell, else the data's. A timer's own
+-- `label` wins over both: two of Majordomo's spells are "Teleport" to the
+-- game, and Ragnaros' submerge is "Ragnaros Submerge Fade".
 local QUESTION = "Interface\\Icons\\INV_Misc_QuestionMark"
+E.PULL_ICON, E.BREAK_ICON = 132337, 132794 -- Charge's and Drink's
 function E.SpellName(spec)
+	if spec.label then return spec.label end
 	local n = spec.spell and C_Spell and readable(call(C_Spell.GetSpellName, spec.spell))
 	return (type(n) == "string" and n ~= "") and n or spec.name
 end
@@ -137,7 +141,7 @@ function E.Fight() return fight end
 
 local function schedule(spec, at, approx)
 	E.AddTimer({ id = "boss:" .. spec.key, kind = "boss", spec = spec, spell = spec.spell,
-		label = E.SpellName(spec), icon = E.SpellIcon(spec.spell), ends = at, approx = approx })
+		label = E.SpellName(spec), icon = spec.icon or E.SpellIcon(spec.spell), ends = at, approx = approx })
 end
 
 local function startPhase(n)
@@ -163,9 +167,8 @@ function E.Start(id, name, difficulty, size, test)
 	if type(id) ~= "number" then return end
 	if fight then E.Finish(false, true) end
 	local data = D.ENCOUNTERS[id]
-	-- A boss of a raid the data does not list yet (Forever's raids of 9
-	-- December 2026 keep their bosses on the server): a raid fight all the
-	-- same when the game says the group is raid-sized.
+	-- A boss of a raid the data does not list yet: a raid fight all the same
+	-- when the game says the group is raid-sized.
 	local raid = D.RaidOf(id) or ((tonumber(readable(size)) or 0) >= 10 and { key = "unlisted", name = "Raid", ids = {} }) or nil
 	if not data and not raid and not ns.Get("enc.dungeons") then return end
 	fight = { id = id, name = (data and data.name) or (type(name) == "string" and name) or D.BOSSES[id] or ("Encounter " .. id),
@@ -215,7 +218,7 @@ end
 -- A fight without a boss, to see and place the bars (/pwenc test).
 function E.Test()
 	E.Start(663, "Lucifron", 0, 40, true)
-	E.AddTimer({ id = "pull", kind = "pull", label = "Pull", icon = QUESTION, ends = now() + 10, total = 10 })
+	E.AddTimer({ id = "pull", kind = "pull", label = "Pull", icon = E.PULL_ICON, ends = now() + 10, total = 10 })
 end
 function E.Stop()
 	if fight then E.Finish(false, true) end

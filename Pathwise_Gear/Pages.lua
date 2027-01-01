@@ -8,6 +8,17 @@ local ADDON, ns = ...
 local C = ns.Config
 local S, Gear, W, P = ns.S, ns.Gear, ns.Weights, ns.Panel
 
+local GREEN = { 0x7F / 255, 0xD9 / 255, 0x8F / 255, 1 } -- the loot browser's upgrade green
+local TWO = { [11] = " 1", [12] = " 2", [13] = " 1", [14] = " 2" }
+
+-- The character panel's own picture for an empty slot.
+local function slotIcon(slot)
+	local f = slot and C_PaperDollInfo and C_PaperDollInfo.GetInventorySlotInfoForInvSlot
+	if not f then return nil end
+	local ok, _, tex = pcall(f, slot)
+	return ok and ns.Readable(tex) or nil
+end
+
 local function upgradeRows()
 	local rows = { { "heading", "Pathwise Gear" } }
 	local weights, name, from = Gear.Weights()
@@ -41,17 +52,23 @@ local function upgradeRows()
 		for _, m in ipairs(mix) do parts[#parts + 1] = ("%s %d (%d%%)"):format((m.spec.label:gsub(" %b()", "")), m.points, math.floor(m.share * 100 + 0.5)) end
 		rows[#rows + 1] = { "text", "Your talents mix the weights: " .. table.concat(parts, ", ") .. ".", "text2" }
 	end
-	local main, pct = P.Priority(from == "imported" and weights or (#mix >= 2 and weights) or W.For(class, key))
+	local top = Gear.Client.Level() >= W.MAX_LEVEL
+	local main, pct = P.Priority(weights)
 	rows[#rows + 1] = { "heading", "Stat priority" }
 	rows[#rows + 1] = { "text", main ~= "" and main or "No stats", "text" }
 	if pct ~= "" then rows[#rows + 1] = { "text", "Per 1%: " .. pct, "text2" } end
 	local spec = from ~= "imported" and W.Spec(class, key)
-	if spec and spec.note then rows[#rows + 1] = { "text", "The class guides agree: " .. spec.note .. ".", "muted" } end
-	rows[#rows + 1] = { "text", "Pathwise's own weights, ordered as the Icy Veins and Mobalytics Forever guides advise. Not yet checked in game.", "muted" }
+	local note = spec and (top and spec.maxNote or spec.note)
+	if note then rows[#rows + 1] = { "text", "The class guides agree: " .. note .. ".", "muted" } end
+	if from ~= "imported" then
+		rows[#rows + 1] = { "text", top and "Pathwise's weights for raids at level 60: the order of Wowhead's Forever guides, the distances mostly as WoWSims measured them. Above a cap a stat is worth much less than its weight says."
+			or "Pathwise's levelling weights, in the order of the Icy Veins and Mobalytics Forever guides. At level 60 its raid weights take over.", "muted" }
+	end
+	rows[#rows + 1] = { "text", "Items give Hit, Crit and the like in points: 10 Hit, Haste or Expertise, 12 Dodge, 14 Crit, 15 Parry or 5 Block make 1%. Pathwise counts them in percent.", "muted" }
 
 	-- Custom weights, pasted.
 	rows[#rows + 1] = { "heading", "Custom weights (optional)" }
-	rows[#rows + 1] = { "input", "gear.import", "Paste your own, like Intellect=1.2, Stamina=0.5 (a guide site's scale string works too), then Apply.", function(text)
+	rows[#rows + 1] = { "input", "gear.import", "Paste your own, like Intellect=1.2, Stamina=0.5, Crit=14 (Crit, Hit and the like per 1%; a guide site's scale string works too), then Apply.", function(text)
 		local scale, err = Gear.ImportScale(text)
 		if not scale then ns.Print(tostring(err)) return false end
 		local extra = #scale.ignored > 0 and (" (left out: %s)"):format(table.concat(scale.ignored, ", ")) or ""
@@ -70,7 +87,7 @@ local function upgradeRows()
 	rows[#rows + 1] = { "heading", ("Upgrades in your bags (%d)"):format(#ups) }
 	if #ups == 0 then rows[#rows + 1] = { "text", "None right now.", "muted" } end
 	for _, u in ipairs(ups) do
-		rows[#rows + 1] = { "text", ("%s   %s%s"):format(u.name, u.pct and ("+%.1f%%"):format(u.pct) or "empty slot", u.slot and ("  ·  " .. u.slot) or ""), "success" }
+		rows[#rows + 1] = { "item", u.link, { title = u.name, sub = u.slot or "", corner = u.pct and ("+%.1f%%"):format(u.pct) or "EMPTY SLOT", cornerColor = GREEN } }
 	end
 
 	rows[#rows + 1] = { "heading", "Options" }
@@ -94,27 +111,36 @@ local function bestRows()
 	local ahead = S.Get("gear.bisAhead") or 0
 	rows[#rows + 1] = { "text", ("Level %d%s  ·  %s weights"):format(level, ahead > 0 and (" (and the next %d)"):format(ahead) or "", tostring(name)), "text2" }
 	local missing = 0
-	for _, e in ipairs(list) do if not e.have then missing = missing + 1 end end
+	for _, e in ipairs(list) do if not (e.have or e.beaten) then missing = missing + 1 end end
 	rows[#rows + 1] = { "text", missing == 0 and #list > 0 and "You have the best of everything Pathwise knows for your level."
 		or ("%d of %d slots to chase. Click one: %s."):format(missing, #list, arrow and "the arrow leads to it" or "a pin on your map shows where") }
 	if pending > 0 then rows[#rows + 1] = { "text", ("Loading %d items from the game..."):format(pending), "muted" } end
 	for _, e in ipairs(list) do
-		local status
-		if e.wearing then status = "Wearing it"
-		elseif e.have then status = "In your bags"
-		elseif e.pct then status = ("%+.0f%% on what you wear"):format(e.pct)
-		else status = "Empty slot" end
-		local sub = Best.SourceText(e.source) .. "  ·  " .. status
-		if e.minLevel and e.minLevel > level then sub = sub .. ("  ·  from level %d"):format(e.minLevel) end
-		rows[#rows + 1] = { "button", ("%s:  %s%s"):format(e.slotName, tostring(e.name), e.have and "  (have)" or ""), function()
-			if Best.Chase(e) then
-				ns.Print(("%s %s for %s."):format(arrow and "the arrow leads to" or "a pin on your map shows", Best.SourceText(e.source), tostring(e.name)))
-			else
-				ns.Print(("%s comes from %s; there is no place to point at."):format(tostring(e.name), Best.SourceText(e.source)))
-			end
-		end }
-		rows[#rows + 1] = { "text", sub, "muted" }
+		local corner, color
+		if e.wearing then corner, color = "WEARING", "muted"
+		elseif e.have then corner, color = "IN YOUR BAGS", "success"
+		elseif e.pct then corner, color = ("%+.0f%%"):format(e.pct), e.pct > 0 and GREEN or "muted"
+		else corner, color = "EMPTY SLOT", GREEN end
+		local bits = { e.slotName .. (TWO[e.slot] or "") }
+		if e.minLevel and e.minLevel > level then bits[#bits + 1] = ("from level %d"):format(e.minLevel) end
+		bits[#bits + 1] = Best.SourceText(e.source)
+		-- What you wear beats all that is left to get: that piece, not a worse one.
+		if e.beaten then
+			rows[#rows + 1] = { "item", e.worn.link, { title = e.worn.name, sub = bits[1] .. "  ·  Nothing better to get at your level", corner = "WEARING", cornerColor = "muted",
+				onClick = function() ns.Hunts.Show(e.slot) end } }
+		else rows[#rows + 1] = { "item", e.link, { title = e.name, sub = table.concat(bits, "  ·  "), corner = corner, cornerColor = color,
+			dim = e.minLevel and e.minLevel > level or nil,
+			onClick = function(button)
+				if button == "RightButton" then ns.Hunts.Hide(e.id)
+				elseif Best.Chase(e) then
+					ns.Print(("%s %s for %s."):format(arrow and "the arrow leads to" or "a pin on your map shows", Best.SourceText(e.source), tostring(e.name)))
+				else
+					ns.Print(("%s comes from %s; there is no place to point at."):format(tostring(e.name), Best.SourceText(e.source)))
+				end
+			end } }
+		end
 	end
+	if #list > 0 then rows[#rows + 1] = { "text", "Right-click: not for me, out of every list.", "muted" } end
 	if #list == 0 and pending == 0 then rows[#rows + 1] = { "text", "No gear found for your level yet." } end
 
 	rows[#rows + 1] = { "heading", "Options" }
@@ -131,15 +157,13 @@ end
 
 -- Your gear: the whole character, what you wear against the best you can
 -- get, and where to go for it (Plan.lua).
-local GREEN = { 0x7F / 255, 0xD9 / 255, 0x8F / 255, 1 } -- the loot browser's upgrade green
-local TWO = { [11] = " 1", [12] = " 2", [13] = " 1", [14] = " 2" }
-
 local function slotCard(r)
 	local Best, Hunts = ns.Best, ns.Hunts
 	local name = r.slotName .. (TWO[r.slot] or "")
 	if not r.best or r.state == "best" then
 		if not r.worn then
-			return { "item", nil, { title = r.state == "none" and "Not used" or "Nothing found yet", titleColor = "muted", sub = name, half = true, dim = true } }
+			return { "item", nil, { title = r.state == "none" and "Not used" or "Nothing found yet", titleColor = "muted", sub = name, icon = slotIcon(r.slot),
+				half = true, dim = true, onClick = r.state ~= "none" and function() Hunts.Show(r.slot) end or nil } }
 		end
 		return { "item", r.worn.link, { half = true, title = r.worn.name, sub = name .. "  ·  " .. (r.gives and "gives way to the two-hander" or "|cff7FD98Fthe best|r"),
 			onClick = function() Hunts.Show(r.slot) end } }
@@ -151,7 +175,7 @@ local function slotCard(r)
 	if r.state == "have" then bits[2] = "|cff7FD98Fyou have it: put it on|r"
 	else
 		bits[2] = "|cff7FD98F" .. gain .. "|r"
-		if r.state == "later" then bits[3] = ("level %d"):format(e.minLevel or 0) end
+		if r.state == "later" then bits[3] = ("level %d"):format(math.max(e.minLevel or 0, e.from or 0)) end
 	end
 	local mark -- the diamond: lit when tracked; none for what you have
 	if r.state ~= "have" then mark = tracked and true or false end

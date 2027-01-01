@@ -140,7 +140,12 @@ local function aurasAllowed()
 end
 local function aura(unit, i, filter)
 	local ok, data = pcall(C_UnitAuras.GetAuraDataByIndex, unit, i, filter)
-	if not ok then auraPause = (GetTime and GetTime() or 0) + 5 return nil, true end
+	if not ok then
+		auraPause = (GetTime and GetTime() or 0) + 5
+		-- Nothing else draws the auras again once the pause is over.
+		if C_Timer and C_Timer.After and H.AurasSoon then C_Timer.After(5.1, H.AurasSoon) end
+		return nil, true
+	end
 	return data
 end
 local function readable(v) if isSecret(v) then return nil end return v end
@@ -224,6 +229,9 @@ function H.NewButton(b)
 	local over = CreateFrame("Frame", nil, b)
 	over:SetAllPoints()
 	over:SetFrameLevel((health:GetFrameLevel() or 1) + 3)
+	-- In range or not: the event's own unit is always secret (UnitDocumentation
+	-- .lua), so each frame listens for its unit alone (H.SetUnit).
+	over:SetScript("OnEvent", function() if b.pwUnit and b:IsVisible() then H.Range(b, b.pwUnit) end end)
 	b.over = over
 	b.name = T.Text(over, "meta", "text")
 	b.name:SetPoint("CENTER", 0, 5)
@@ -277,10 +285,12 @@ function H.SetUnit(b, unit)
 	local old = b.pwUnit
 	if old and byUnit[old] then byUnit[old][b] = nil end
 	b.pwUnit = unit
+	if b.over and b.over.UnregisterEvent then b.over:UnregisterEvent("UNIT_IN_RANGE_UPDATE") end
 	if unit then
 		byUnit[unit] = byUnit[unit] or {}
 		byUnit[unit][b] = true
-		H.Update(b) -- in a fight this attaches the game's auras (H.Auras)
+		if b.over and b.over.RegisterUnitEvent then pcall(b.over.RegisterUnitEvent, b.over, "UNIT_IN_RANGE_UPDATE", unit) end
+		H.Update(b, true) -- in a fight this attaches the game's auras (H.Auras)
 	end
 end
 
@@ -306,11 +316,12 @@ end
 -- Drawing a frame
 ---------------------------------------------------------------------------
 
-local function setBar(bar, cur, max)
+-- `now`: at once, for a frame that just took another person; else it eases.
+local function setBar(bar, cur, max, now)
 	if max ~= nil then pcall(bar.SetMinMaxValues, bar, 0, max) end
 	if cur == nil then return end
 	local E = Enum and Enum.StatusBarInterpolation
-	local how = ns.Get("units.smooth") and A.Enabled() and E and E.ExponentialEaseOut
+	local how = not now and A.Enabled() and E and E.ExponentialEaseOut
 	if how and pcall(bar.SetValue, bar, cur, how) then return end
 	pcall(bar.SetValue, bar, cur)
 end
@@ -405,14 +416,12 @@ H.ROLE_ATLAS = {
 	DAMAGER = "UI-LFG-RoleIcon-DPS-Micro-GroupFinder",
 }
 
-function H.Update(b)
-	local unit = b.pwUnit
-	if not unit or not b.health then return end
-	if call(UnitExists, unit) == false then return end
-	b.name:SetText(call(UnitName, unit) or "")
+-- The parts of a frame, each on its own: an event draws only what it changed
+-- (a raid's health ticks many times a second).
+function H.DrawHealth(b, unit, now)
 	local max, cur = call(UnitHealthMax, unit), call(UnitHealth, unit)
-	setBar(b.health, cur, max)
-	H.Color(b, unit)
+	setBar(b.health, cur, max, now)
+	if ns.Get("heal.color") == "health" then H.Color(b, unit) end
 	local offline = bool(call(UnitIsConnected, unit), true) == false
 	local dead = bool(call(UnitIsDeadOrGhost, unit), false)
 	if offline then b.value:SetText("Offline") T.Paint(b.value, "muted")
@@ -422,20 +431,22 @@ function H.Update(b)
 	if ns.Get("heal.incoming") and not offline and not dead then
 		local inc = call(UnitGetIncomingHeals, unit)
 		b.incoming:Show()
-		setBar(b.incoming, inc or 0, max)
+		setBar(b.incoming, inc or 0, max, true)
 		local g = T.Color("success")
 		b.incoming:SetStatusBarColor(g[1], g[2], g[3], 0.45)
 	else
 		b.incoming:Hide()
 	end
-	-- Mana.
+end
+
+function H.DrawPower(b, unit, now)
 	if ns.Get("heal.mana") then
 		local ptype, token = call(UnitPowerType, unit)
 		token = readable(token)
 		local mana
 		if token then mana = token == "MANA" else mana = readable(ptype) == 0 end
 		if mana then
-			setBar(b.power, call(UnitPower, unit), call(UnitPowerMax, unit))
+			setBar(b.power, call(UnitPower, unit), call(UnitPowerMax, unit), now)
 			local m = T.Color("mana")
 			b.power:SetStatusBarColor(m[1], m[2], m[3])
 			b.power:SetAlpha(1)
@@ -443,13 +454,33 @@ function H.Update(b)
 			b.power:SetAlpha(0)
 		end
 	end
-	-- Aggro: only when the game says it plainly.
+end
+
+-- Aggro: only when the game says it plainly.
+function H.DrawThreat(b, unit)
 	local threat = readable(call(UnitThreatSituation, unit))
 	b.aggro:SetShown(ns.Get("heal.aggro") and type(threat) == "number" and threat >= 2 or false)
-	-- Your target: a light edge, its alpha chosen by the game when secret.
+end
+
+-- Your target: a light edge, its alpha chosen by the game when secret.
+function H.DrawTarget(b, unit)
 	b.target:SetShown(true)
 	local ta = choose(call(UnitIsUnit, unit, "target"), 1, 0, 0)
 	for _, e in ipairs(b.target.edges) do if not pcall(e.SetAlpha, e, ta) then e:SetAlpha(0) end end
+end
+
+-- All of it (`now`: the frame just took this unit, so its bars don't ease
+-- from the last one's).
+function H.Update(b, now)
+	local unit = b.pwUnit
+	if not unit or not b.health then return end
+	if call(UnitExists, unit) == false then return end
+	b.name:SetText(call(UnitName, unit) or "")
+	H.DrawHealth(b, unit, now)
+	if ns.Get("heal.color") ~= "health" then H.Color(b, unit) end
+	H.DrawPower(b, unit, now)
+	H.DrawThreat(b, unit)
+	H.DrawTarget(b, unit)
 	-- Role, top left.
 	local role = ns.Get("heal.role") and H.Role(unit)
 	if role then b.role:SetAtlas(H.ROLE_ATLAS[role]) end
@@ -458,18 +489,30 @@ function H.Update(b)
 	H.Auras(b, unit)
 end
 
-function H.UpdateUnit(unit)
+-- `draw`: one part (H.DrawHealth...); none: all of it.
+function H.UpdateUnit(unit, draw)
 	local set = byUnit[unit]
 	if not set then return end
-	for b in pairs(set) do if b.pwUnit == unit and b:IsVisible() then H.Update(b) end end
+	for b in pairs(set) do
+		if b.pwUnit == unit and b:IsVisible() then
+			if draw then draw(b, unit) else H.Update(b) end
+		end
+	end
 end
 function H.UpdateAll() for _, b in ipairs(buttons) do if b.pwUnit then H.Update(b) end end end
 
 ---------------------------------------------------------------------------
--- The grid: one secure group header for party and raid
+-- The grid: a secure group header for each raid group. Group 1's is also
+-- your party's, and your own when you're alone; the other seven show in a
+-- raid only. (One header for everyone filled its columns five by five: a
+-- group of three pulled the next group's people into its column.)
 ---------------------------------------------------------------------------
 
-local anchor, header
+local GROUPS, SIZE = 8, 5
+local anchor
+local headers = {} -- group number -> its header
+local made = {} -- group number -> its five frames are there
+local raidShown = false -- the last layout was a raid's
 
 local function build()
 	if anchor then return anchor end
@@ -478,13 +521,30 @@ local function build()
 	anchor:SetMovable(true)
 	anchor:SetClampedToScreen(true)
 	anchor:SetSize(84, 40)
-	header = CreateFrame("Frame", "PathwiseHeal_Header", anchor, "SecureGroupHeaderTemplate")
-	header:SetPoint("TOPLEFT", anchor, "TOPLEFT")
-	header:SetAttribute("template", "PathwiseHeal_ButtonTemplate")
+	for g = 1, GROUPS do
+		local f = CreateFrame("Frame", "PathwiseHeal_Header" .. (g > 1 and g or ""), anchor, "SecureGroupHeaderTemplate")
+		f:Hide()
+		f:SetAttribute("template", "PathwiseHeal_ButtonTemplate")
+		headers[g] = f
+	end
 	return anchor
 end
 function H.Anchor() return anchor end
-function H.Header() return header end
+function H.Header(g) return headers[g or 1] end
+
+-- The raid groups with someone in them (group 1 always).
+local function groupsInUse()
+	local used = { true }
+	local raid = bool(call(IsInRaid), false)
+	if raid and GetRaidRosterInfo then
+		for i = 1, readable(call(GetNumGroupMembers)) or 0 do
+			local ok, _, _, g = pcall(GetRaidRosterInfo, i)
+			g = ok and readable(g)
+			if type(g) == "number" then used[g] = true end
+		end
+	end
+	return used, raid
+end
 
 -- Everything the header needs, from the settings (out of combat).
 function H.Layout()
@@ -493,38 +553,79 @@ function H.Layout()
 	local w, hgt, gap = ns.Get("heal.width") or 84, ns.Get("heal.height") or 40, ns.Get("heal.spacing") or 3
 	local down = ns.Get("heal.grow") ~= "right"
 	for _, b in ipairs(buttons) do H.Size(b) end
-	local a = {
-		showRaid = true, showParty = true, showPlayer = true, showSolo = ns.Get("heal.solo") and true or false,
-		groupBy = "GROUP", groupingOrder = "1,2,3,4,5,6,7,8", sortMethod = "INDEX",
-		maxColumns = 8, unitsPerColumn = 5,
-		point = down and "TOP" or "LEFT",
-		xOffset = down and 0 or gap, yOffset = down and -gap or 0,
-		columnSpacing = gap, columnAnchorPoint = down and "LEFT" or "TOP",
-		minWidth = w, minHeight = hgt,
-	}
-	for k, v in pairs(a) do header:SetAttribute(k, v) end
+	local on = ns.Get("heal.enabled") and true or false
+	local used, raid = groupsInUse()
+	raidShown = raid
+	anchor:SetShown(on)
+	for g, f in ipairs(headers) do
+		-- Hidden while it changes: a shown header lays its frames out again on
+		-- every attribute, with the others still the old ones.
+		f:Hide()
+		for i = 1, SIZE do
+			local b = f:GetAttribute("child" .. i)
+			if type(b) == "table" and b.ClearAllPoints then b:ClearAllPoints() end
+		end
+		local a = {
+			showRaid = true, showPlayer = true, showParty = g == 1, showSolo = g == 1 and ns.Get("heal.solo") and true or false,
+			groupFilter = tostring(g), sortMethod = "INDEX",
+			maxColumns = 1, unitsPerColumn = SIZE,
+			point = down and "TOP" or "LEFT",
+			xOffset = down and 0 or gap, yOffset = down and -gap or 0,
+			minWidth = w, minHeight = hgt,
+		}
+		for k, v in pairs(a) do f:SetAttribute(k, v) end
+		f:ClearAllPoints()
+		f:SetPoint("TOPLEFT", anchor, "TOPLEFT", down and (g - 1) * (w + gap) or 0, down and 0 or -(g - 1) * (hgt + gap))
+		if on and (g == 1 or raid) then
+			-- All five frames now: one the header makes in a fight, for
+			-- someone who joins, can't be given its clicks until it ends.
+			if used[g] and not made[g] then
+				made[g] = true
+				f:SetAttribute("startingIndex", 1 - SIZE)
+				f:Show()
+			end
+			f:SetAttribute("startingIndex", 1)
+			f:Show()
+		end
+	end
 	anchor:SetSize(down and w or 5 * (w + gap) - gap, down and 5 * (hgt + gap) - gap or hgt)
 	local p = ns.Get("heal.point") or H.DefaultPoint()
 	anchor:ClearAllPoints()
 	anchor:SetPoint(p[1], UIParent, p[2], p[3], p[4])
-	local on = ns.Get("heal.enabled") and true or false
-	anchor:SetShown(on)
-	header:SetShown(on)
 	if on and ns.Get("heal.hideGame") then H.HideGame() end
 	H.UpdateAll()
 end
 
 -- The game's party and raid frames, out of sight (back after a reload when off).
-local hider, hidden = nil, {}
+local hider, hidden, faded = nil, {}, {}
+local function underHider(f)
+	local ok, p = pcall(f.GetParent, f)
+	return ok and p == hider
+end
+-- One the game won't let us move: invisible, its clicks off, and faded out
+-- again when the game shows it (as Pathwise UI does with the unit frames).
+local function fade(f)
+	pcall(f.SetAlpha, f, 0)
+	pcall(f.EnableMouse, f, false)
+	pcall(f.Hide, f)
+	if faded[f] or not hooksecurefunc then return end
+	faded[f] = true
+	pcall(hooksecurefunc, f, "Show", function(self)
+		if underHider(self) then return end
+		pcall(self.SetAlpha, self, 0)
+		if not inCombat() then pcall(self.Hide, self) end
+	end)
+end
 function H.HideGame()
 	if inCombat() then H.pending = true return end
 	hider = hider or CreateFrame("Frame")
 	hider:Hide()
-	for _, name in ipairs({ "CompactRaidFrameContainer", "CompactRaidFrameManager", "CompactPartyFrame" }) do
+	for _, name in ipairs({ "CompactRaidFrameContainer", "CompactRaidFrameManager", "CompactPartyFrame", "PartyFrame" }) do
 		local f = _G[name]
 		if type(f) == "table" and not hidden[f] and f.SetParent then
 			pcall(f.UnregisterAllEvents, f)
 			pcall(f.SetParent, f, hider)
+			if not underHider(f) then fade(f) end
 			hidden[f] = true
 		end
 	end
@@ -604,21 +705,38 @@ end
 -- Events
 ---------------------------------------------------------------------------
 
-local UNIT_EVENTS = { "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_HEAL_PREDICTION", "UNIT_CONNECTION", "UNIT_FLAGS",
-	"UNIT_NAME_UPDATE", "UNIT_POWER_UPDATE", "UNIT_DISPLAYPOWER", "UNIT_THREAT_SITUATION_UPDATE", "UNIT_IN_RANGE_UPDATE", "UNIT_AURA" }
-for _, ev in ipairs(UNIT_EVENTS) do
+-- What each event changes on its unit's frames (false: all of it). Range is
+-- each frame's own event (H.SetUnit).
+local UNIT_EVENTS = { UNIT_HEALTH = H.DrawHealth, UNIT_MAXHEALTH = H.DrawHealth, UNIT_HEAL_PREDICTION = H.DrawHealth,
+	UNIT_CONNECTION = false, UNIT_FLAGS = false, UNIT_NAME_UPDATE = false,
+	UNIT_POWER_UPDATE = H.DrawPower, UNIT_DISPLAYPOWER = H.DrawPower, UNIT_THREAT_SITUATION_UPDATE = H.DrawThreat,
+	UNIT_AURA = function(b, unit) H.Auras(b, unit) end }
+for ev, draw in pairs(UNIT_EVENTS) do
 	ns.RegisterEvent(ev, function(_, unit)
 		if not ns.Get("heal.enabled") then return end
 		-- In a fight UNIT_AURA's unit may be secret: redraw every frame's auras, soon.
 		if isSecret(unit) then if ev == "UNIT_AURA" and H.AurasSoon then H.AurasSoon() end return end
-		if unit then H.UpdateUnit(unit) end
+		if unit then H.UpdateUnit(unit, draw) end
 	end)
 end
 ns.RegisterEvent("MODIFIER_STATE_CHANGED", function()
 	if hovered and hovered:IsShown() and ns.Get("heal.bindTips") then H.Tooltip(hovered) end
 end)
-ns.RegisterEvent("PLAYER_TARGET_CHANGED", function() if ns.Get("heal.enabled") then H.UpdateAll() end end)
-ns.RegisterEvent("GROUP_ROSTER_UPDATE", function() if ns.Get("heal.enabled") then H.UpdateAll() end end)
+ns.RegisterEvent("PLAYER_TARGET_CHANGED", function()
+	if not ns.Get("heal.enabled") then return end
+	for _, b in ipairs(buttons) do if b.pwUnit then H.DrawTarget(b, b.pwUnit) end end
+end)
+ns.RegisterEvent("GROUP_ROSTER_UPDATE", function()
+	if not ns.Get("heal.enabled") then return end
+	-- A party became a raid (or the other way), or a raid has a new group:
+	-- its frames are made here, out of a fight (else once it ends).
+	local used, raid = groupsInUse()
+	local new = raid ~= raidShown
+	for g in pairs(used) do if not made[g] then new = true end end
+	if new and anchor then H.Layout() end
+	if H.BoxesLookAgain then H.BoxesLookAgain() end -- "party2" may be someone else now
+	H.UpdateAll()
+end)
 ns.RegisterEvent("ROLE_CHANGED_INFORM", function() if ns.Get("heal.enabled") then H.UpdateAll() end end)
 ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
 	fighting = false -- (set by Auras.lua at PLAYER_REGEN_DISABLED)

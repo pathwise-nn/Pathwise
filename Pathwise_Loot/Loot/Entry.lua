@@ -78,10 +78,8 @@ function L.TooltipLine(link)
 	if not id then return nil end
 	local list = L.Sources(id)
 	if #list == 0 then return nil end
-	local e = L.Encounter(list[1])
-	if not e then return nil end
-	local inst = e.map and L.Instance(e.map)
-	local right = inst and (e.name .. ", " .. inst.name) or e.name
+	local right = L.Where(list[1], id)
+	if not right then return nil end
 	if #list > 1 then right = right .. (" (+%d more)"):format(#list - 1) end
 	return "Drops from", right
 end

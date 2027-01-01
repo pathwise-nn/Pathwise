@@ -8,8 +8,8 @@ ns.Panel = P
 
 local NAMES = {
 	str = "Strength", agi = "Agility", sta = "Stamina", int = "Intellect", spi = "Spirit", armor = "Armour",
-	ap = "Attack power", rap = "Ranged attack power", sp = "Spell damage", heal = "Healing", mp5 = "Mana per 5 sec",
-	crit = "Crit %", hit = "Hit %", spellCrit = "Spell crit %", spellHit = "Spell hit %", defense = "Defense",
+	ap = "Attack power", rap = "Ranged attack power", sp = "Spell damage", heal = "Healing", power = "Spell power", pierce = "Spell piercing", feral = "Attack power in forms", mp5 = "Mana per 5 sec",
+	crit = "Crit %", hit = "Hit %", rangedCrit = "Ranged crit %", rangedHit = "Ranged hit %", spellCrit = "Spell crit %", spellHit = "Spell hit %", defense = "Defense",
 	haste = "Haste %", expertise = "Expertise",
 	dodge = "Dodge %", parry = "Parry %", block = "Block %", blockValue = "Block value", dps = "Weapon DPS",
 	rdps = "Ranged DPS", health = "Health", mana = "Mana", hp5 = "Health per 5 sec",
@@ -24,10 +24,13 @@ P.NAMES = NAMES
 function P.Priority(weights)
 	local base, pct = {}, {}
 	local PCT = { crit = true, hit = true, spellCrit = true, spellHit = true, dodge = true, parry = true, block = true,
-		dps = true, rdps = true, haste = true, expertise = true }
-	local SKIP = { health = true, mana = true, armor = true, blockValue = true, spFire = true, spFrost = true, spShadow = true, spArcane = true, spNature = true, spHoly = true }
+		dps = true, rdps = true, rangedCrit = true, rangedHit = true, haste = true, expertise = true }
+	local SKIP = { health = true, mana = true, armor = true, blockValue = true, spFire = true, spFrost = true, spShadow = true, spArcane = true, spNature = true, spHoly = true, feral = true, rangedCrit = true, rangedHit = true }
 	-- A caster's plain crit copies its spell crit: list it once.
 	if weights and weights.spellCrit and weights.crit == weights.spellCrit then SKIP.spellCrit = true end
+	if weights and weights.spellHit and weights.hit == weights.spellHit then SKIP.spellHit = true end
+	-- Spell Power is damage and healing together: a caster's "Spell power", a healer's "Healing".
+	if weights and (weights.sp or 0) > 0 and (weights.heal or 0) == 0 then SKIP.sp = true else SKIP.power = true end
 	for k, v in pairs(weights or {}) do
 		if NAMES[k] and v > 0 and not SKIP[k] then
 			if PCT[k] then pct[#pct + 1] = { k, v } else base[#base + 1] = { k, v } end

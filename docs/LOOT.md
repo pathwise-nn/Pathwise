@@ -6,8 +6,9 @@ marks the upgrades for your spec; with Pathwise, Pathwise UI, Pathwise Heal or
 Pathwise Encounters it shares their accent color. `/pwloot` or its minimap
 button opens it.
 
-**Not yet played in game.** Everything below has been checked against
-Blizzard's Forever UI source and the tests' client stub only.
+The drops it keeps have been used in game. The rest, "For my spec" and the
+rares' pages included, has been checked against Blizzard's Forever UI source
+and the tests' client stub only.
 
 ## What it does
 
@@ -37,12 +38,21 @@ Blizzard's Forever UI source and the tests' client stub only.
   report it still has the four wings. Which boss is in which is Classic's,
   not yet checked in Forever.
 - **Search** every boss's loot by item name (`/pwloot search <words>`, or the
-  box at the top).
+  box at the top). It looks through the rares' loot too.
+- **Rares and others**: after an instance's bosses, a page with the gear its
+  rare spawns and named monsters drop, each item with its monster.
 - **Filters**: by kind of item (`loot.slot`), and "For my class"
   (`loot.usable`): the item's own class list (AllowableClass), then the
   armour your class wears from level 40 and the weapons it can learn
   (`L.WEAR`, the same table as Pathwise Gear's). Recipes and other items
   stay.
+- **"For my spec"** (`loot.usable` = `"spec"`, `Loot/Spec.lua`): leaves out
+  what is made for another spec, going by the item's own stats: an item fits
+  when the stats your spec wants weigh at least as much as the ones it
+  wastes, and its weapon or shield is the kind your spec fights with. Your
+  spec: the one you pick in the options, else Pathwise Gear's, else your
+  talents'. An item the game has not loaded, or with only an effect, stays.
+  Under Everything, what is not for your spec says so.
 - **A wishlist per character**: right-click an item, or click its diamond.
 - **"Drops from" on item tooltips** (`loot.tooltip`).
 - **The drops you see** are kept per boss for every character (`loot.learn`,
@@ -65,6 +75,8 @@ builds the file). Nothing in it is typed in by hand.
 | A dungeon's levels | The game's own, from its Group Finder (`GroupFinderActivity`, through `data/client.lua`) |
 | Which monster a boss is | QuestieDB's Forever NPCs: the boss's name inside the instance; a longer or shorter form of it inside the instance ("Kirtonos" / "Kirtonos the Herald"); the only NPC of that name, when it has no spawn; or the creature the client's achievements count for the fight (`Criteria`, `CriteriaTree`) |
 | What a boss drops | QuestieDB's Forever items (`npcDrops`), corrected as `tools/data/build.lua` corrects them; items dropping from more than 12 monsters (world and trash drops) are left out. Plus drops players saw in game and sent in (`/pwloot export`), checked by hand and kept in `tools/data/reported-drops.lua` with who saw them and when |
+| Loot kept in a boss's chest | QuestieDB's objects (`objectDrops`), for the chests in `CHESTS` in the generator (Cache of the Firelord, Four Horsemen Chest, the Relic Coffer and its like), each with the boss it belongs to. The boss's page names the chest |
+| Rares and others | The same item data: gear that no boss of the instance drops and that at most `RARE_SOURCES` monsters or chests have. Random-stat gear ("of the Bear") stays out |
 | A boss's portrait | The client's Encounter Journal art (`Interface/EncounterJournal/UI-EJ-BOSS-<name>`), by the boss's exact name in the game's file list (wago.tools' file search). That list covers every WoW client, so whether Forever ships each file is **unverified**: the tab asks the game (`SetTexture` says whether it loaded) and shows the boss's best item when not. 200 of the 368 bosses have one |
 | The items | Forever's `Item` table (slot, type; items the client lacks are left out) and `ItemSparse` (name, quality, levels, classes). `ItemSparse` holds only some items: for the rest the name and levels are QuestieDB's, and the quality comes from the game client in game |
 
@@ -82,15 +94,15 @@ creatures it has no names for. Fights named after a group or a title (the
 Council of Thorns, the Time-Lost Battalion) are in `MEMBERS`, with the reason
 for each. Still without drops: Nythus the Dreambound, Torment of the Sayaad,
 Del'lynar Songwood, Sonya Darkhallow and Umbrinoth. Those fill in from what
-players see (`Learn.lua`, `Catalog.lua`). A few of the raids' items have no
-name in the client's tables; the game sends it (until then: "Item 278309").
+players see (`Learn.lua`, `Catalog.lua`).
 
-**Gaps.** 49 of the 368 bosses have no monster in the data, and 66 no drops.
-Some are councils ("The Seven", "The Four Horsemen"); most are in Forever's
-own and Season of Discovery instances (Karazhan Crypts, Scarlet Enclave,
-Demon Fall Canyon). The older raids are thin: QuestieDB records few of their
-drops (Magmadar none). The tool prints the full list each time it runs. These
-bosses fill in from the drops players see.
+**Gaps.** 333 of the 368 bosses have loot (2,410 drops), and 71 rares and
+named monsters 148 more. 35 bosses have none, because QuestieDB has none for
+them: most are in Season of Discovery's instances (Karazhan Crypts, Scarlet
+Enclave, Demon Fall Canyon), and among the older ones Magmadar, Firemaw,
+Ebonroc, Flamegor, Chromaggus, Weaver and the Mechanical Menagerie. 29 bosses
+have no monster in the data either. The tool prints the list each time it
+runs. These bosses fill in from the drops players see.
 
 **Not used**: AtlasLoot Classic. Its licence is GPL-2.0 with no "or any later
 version" grant, which can't be combined with Pathwise's GPL-3.0-only, and its
@@ -130,6 +142,7 @@ An item counts once per kill. Every value passes `ns.Readable`
 | `Kit/` | Pathwise UI's shared files, copied by `npm run kit` |
 | `Data/Loot.lua` | Generated (above) |
 | `Loot/Catalog.lua` | Bosses, items, search, sources, wishlist, the Gear link |
+| `Loot/Spec.lua` | Is an item for your spec |
 | `Loot/Learn.lua` | The drops seen in game |
 | `Loot/Browser.lua` | The window |
 | `Pages.lua` | The options pages |

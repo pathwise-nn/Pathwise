@@ -18,15 +18,16 @@ Blizzard's Forever UI source and the tests' client stub only.
 - **Phases**: Ragnaros changes phase by the clock (3 minutes up, then about
   93 s under the lava). For Onyxia, the raid types `/pwenc phase 2` and
   `/pwenc phase 3`.
-- **Every raid boss is recognised**, along with dungeon and world bosses
+- **Every raid boss is recognised**, Hyjal Summit's and The Barrow Deeps'
+  too, by the client's own encounter ids, along with dungeon and world bosses
   (`enc.dungeons`), and gets a header with its name and the fight's time.
-  A boss the data does not list, fought in a raid-sized group (10 or more:
-  the new raids, whose bosses Pathwise Encounters has no data for yet),
+  A boss the data does not list, fought in a raid-sized group (10 or more),
   counts as a raid boss.
 - **Pull history**: each pull's encounter, kill or wipe, length and phase is
   kept in `ns.Data("pulls")` (100 pulls). These are the first step towards
   timings observed on Forever.
-- **The game's own boss mod**: the client's encounter timeline
+- **The game's own boss mod**, where the client has it switched on (the
+  options show only then): the client's encounter timeline
   (`ENCOUNTER_TIMELINE_EVENT_*`) is shown as bars, and its warnings
   (`ENCOUNTER_WARNING`) are shown in the Pathwise style. Pathwise's timers can
   also go onto the game's timeline (`enc.pushTimeline`, off).
@@ -72,13 +73,14 @@ licence).
 
 ## Gaps, marked
 
-- No timers yet for Blackwing Lair, Zul'Gurub, Ahn'Qiraj (both), Naxxramas,
+- No timers yet for Hyjal Summit, The Barrow Deeps, Blackwing Lair, Zul'Gurub, Ahn'Qiraj (both), Naxxramas,
   the world bosses, Scarlet Enclave or any dungeon. Those fights get only the
   header.
 - Golemagg has no timer: the script has nothing worth a bar, and his
   Earthquake comes at 10% health, which an addon can't see.
 - Onyxia phase 2's whelp timer (every 90 s) is the script's.
-  Bellowing Roar (18431) is not in Forever's SpellName table.
+  Bellowing Roar (18431) is not in Forever's SpellName table; the one that is
+  (22686) gives the bar its name and picture.
 - When `ENCOUNTER_START` fires against Ragnaros' intro is unchecked.
 - Whether Forever's servers send timeline events or encounter warnings for
   Classic raids is unchecked.

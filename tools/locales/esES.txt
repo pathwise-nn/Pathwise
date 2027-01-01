@@ -165,7 +165,7 @@
 165	Desde nivel %d
 166	Del libro
 167	De la misión
-168	De la guía de Forever de wow-professions.com, escrita en la beta
+168	De la guía de Forever de wow-professions.com, leída en noviembre de 2026
 169	De tu registro de misiones
 170	Guía completa
 171	Guía completa o compacta
@@ -352,7 +352,7 @@
 352	Rosa
 353	Ruta
 354	Ruta %d / %d
-355	Ruta próxima
+355	Aquí no hay ruta de Pathwise
 356	Ruta completada
 357	Ruta: ninguna
 358	Rutas

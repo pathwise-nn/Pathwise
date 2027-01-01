@@ -56,10 +56,11 @@ C.TRINKET_SLOT = { [C.TRINKET1] = 13, [C.TRINKET2] = 14 }
 --   ctrl+right menu, alt+left group heal, alt+right second cleanse,
 --   buttons 4 and 5 the spec's own spells.
 -- Classic's spell names, plus what Forever adds (Penance, Prayer of Mending,
--- Binding Heal, Riptide, Wild Growth, Oath of Light) as Forever's class
--- previews name them. Every name is a spell in the live client's own tables
--- (SpellName, 1.60.1.71619); NOT yet checked in game. A name the game doesn't know
--- is simply skipped, so a wrong one never casts anything; a talent you have
+-- Divine Grace, Riptide, Wild Growth, Oath of Light, Light's Vigil). Every
+-- name is a spell in the live client's own tables (SpellName,
+-- 1.60.1.71619), and each new one is given to its class there
+-- (SkillLineAbility; Binding Heal is given to none, so it is only a second
+-- choice). A name the game doesn't know is simply skipped, so a wrong one never casts anything; a talent you have
 -- not learned leaves its click empty until you learn it (C.Refresh).
 local T_, M_ = "@target", "@menu"
 C.SPECS = {
@@ -69,13 +70,13 @@ C.SPECS = {
 			["shift-1"] = { "Greater Heal", "Heal", "Lesser Heal" }, ["shift-2"] = { "Dispel Magic" },
 			["ctrl-1"] = { T_ }, ["ctrl-2"] = { M_ },
 			["alt-1"] = { "Prayer of Healing" }, ["alt-2"] = { "Abolish Disease", "Cure Disease" },
-			["4"] = { "Prayer of Mending" }, ["5"] = { "Binding Heal" } } },
+			["4"] = { "Prayer of Mending" }, ["5"] = { "Divine Grace", "Binding Heal" } } },
 		{ key = "discipline", label = "Discipline", tree = 1, binds = {
 			["1"] = { "Flash Heal", "Heal", "Lesser Heal" }, ["2"] = { "Power Word: Shield" }, ["3"] = { "Renew" },
 			["shift-1"] = { "Greater Heal", "Heal", "Lesser Heal" }, ["shift-2"] = { "Dispel Magic" },
 			["ctrl-1"] = { T_ }, ["ctrl-2"] = { M_ },
 			["alt-1"] = { "Prayer of Healing" }, ["alt-2"] = { "Abolish Disease", "Cure Disease" },
-			["4"] = { "Penance" }, ["5"] = { "Binding Heal" } } },
+			["4"] = { "Penance" }, ["5"] = { "Divine Grace", "Binding Heal" } } },
 	},
 	DRUID = {
 		{ key = "restoration", label = "Restoration", tree = 3, binds = {
@@ -96,7 +97,7 @@ C.SPECS = {
 	PALADIN = {
 		{ key = "holy", label = "Holy", tree = 1, binds = {
 			["1"] = { "Flash of Light", "Holy Light" }, ["2"] = { "Holy Shock" }, ["3"] = { "Blessing of Protection" },
-			["shift-1"] = { "Holy Light" }, ["shift-2"] = { "Cleanse", "Purify" },
+			["shift-1"] = { "Holy Light" }, ["shift-2"] = { "Cleanse", "Purify" }, ["shift-3"] = { "Light's Vigil" },
 			["ctrl-1"] = { T_ }, ["ctrl-2"] = { M_ },
 			["alt-1"] = { "Oath of Light" }, ["alt-2"] = { "Blessing of Freedom" },
 			["4"] = { "Lay on Hands" }, ["5"] = { "Redemption" } } },
@@ -107,17 +108,17 @@ C.SPECS = {
 }
 local SUPPORT = { { key = "support", label = "Support", binds = { ["1"] = { T_ }, ["2"] = { M_ } } } }
 
--- Where a spell comes from, for the options page (Forever's previews; not
--- checked in game).
+-- Where a spell comes from, for the options page (the client's own tables).
 C.NOTES = {
 	["Penance"] = "Discipline talent (21 points), new in Forever",
 	["Prayer of Mending"] = "Holy talent, new in Forever",
-	["Binding Heal"] = "every Priest in Forever",
+	["Divine Grace"] = "every Priest from level 10, new in Forever: an instant heal for someone low on health, not yourself",
 	["Swiftmend"] = "Restoration talent",
 	["Wild Growth"] = "Restoration talent, new in Forever",
 	["Riptide"] = "Restoration, new in Forever",
 	["Holy Shock"] = "Holy talent",
 	["Oath of Light"] = "Holy, new in Forever",
+	["Light's Vigil"] = "every Paladin from level 40, new in Forever: your next Holy Shock on them heals their party too",
 }
 
 local function inCombat() return InCombatLockdown and InCombatLockdown() end
@@ -700,15 +701,35 @@ local function applyKeys(b)
 		setAction(b, "*", "-" .. btn, v)
 		b:SetAttribute("pw-key" .. i, (key and v ~= nil) and key or nil)
 	end
-	-- Keys left from a frame the mouse is no longer over (one hidden under
-	-- it skips _onleave): out of combat we may clear them ourselves.
+end
+
+-- Keys left from a frame the mouse is no longer over (one hidden under it
+-- skips _onleave): out of combat we may clear them ourselves.
+local function dropKeys(b)
 	if ClearOverrideBindings and not (b.IsMouseOver and b:IsMouseOver()) then pcall(ClearOverrideBindings, b) end
 end
 
+-- Everything you set, as one text: a frame that already has it is left alone
+-- (spells change often while you level; a raid's frames hold thousands of
+-- attributes).
+local function signature()
+	local out, store = {}, C.Store()
+	for _, c in ipairs(C.COMBOS) do out[#out + 1] = tostring(store[c[1]]) end
+	for i = 1, C.MAX_KEYS do
+		local key, v = C.Key(i)
+		out[#out + 1] = tostring(key) .. "=" .. tostring(v)
+	end
+	return table.concat(out, "|")
+end
+
 -- The attributes on one frame (out of combat; else once combat ends).
-function C.Apply(b)
+function C.Apply(b, sig)
 	if inCombat() then C.pending = true return end
 	if not b.SetAttribute then return end
+	dropKeys(b)
+	sig = sig or signature()
+	if b.pwClicks == sig then return end
+	b.pwClicks = sig
 	applyKeys(b)
 	local store = C.Store()
 	for _, c in ipairs(C.COMBOS) do
@@ -719,7 +740,8 @@ function C.Apply(b)
 end
 function C.ApplyAll()
 	if inCombat() then C.pending = true return end
-	for _, b in ipairs(ns.Heal.buttons) do C.Apply(b) end
+	local sig = signature()
+	for _, b in ipairs(ns.Heal.buttons) do C.Apply(b, sig) end
 end
 
 local function rankOf(sub)

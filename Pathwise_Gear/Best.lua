@@ -1,7 +1,8 @@
 -- Pathwise Gear's Best in Slot (Level): the best gear for my level, slot by slot, and where to get
 -- it, so a player can chase what they are missing.
 --
---   Best.List() -> { { slot, name, id, link, score, pct, have, source, place }, ... }, pending
+--   Best.List() -> { { slot, name, id, link, score, pct, have, source, place, worn, beaten }, ... }, pending
+--     (beaten: what you wear there, `worn`, is as good or better already)
 --   Best.Chase(entry)   point the arrow at where the item comes from
 --
 -- Which items: Pathwise's data (tools/data/build.lua, "gear"): every weapon
@@ -54,6 +55,7 @@ local function mayUse(g, class, maxLevel)
 		local sub = g[SUB]
 		if sub == 6 then return wear.shield and true or false end
 		if sub and sub >= 1 and sub <= 4 then return sub <= (wear.at40 or wear.armor) end
+		if sub and sub >= 7 and sub <= 9 then return wear.relic == sub end
 		return true
 	elseif g[CLASS] == 2 then
 		return wear.weapons[g[SUB]] and true or false
@@ -260,20 +262,100 @@ end
 -- The list
 ---------------------------------------------------------------------------
 
-local lists = {} -- key -> { list, pending }
+-- Every item is looked at once and kept, by the level it needs: a list for
+-- any level is then a walk over what is kept. Cleared when what it depends
+-- on changes; an item arriving from the game only fills its own place.
+local kept = {} -- key -> { lists = { [level] = list }, pools = { [level] = { entries, waiting } }, player, dual, raids }
+local ids -- the level it needs -> its item ids (the data's)
+local lastKey, lastKeyAt
 
-function Best.Clear() lists = {} end
+function Best.Clear() kept, ids, lastKey = {}, nil, nil end
 
--- What a list depends on: the level it is for, class, spec or scale, settings.
-local function key(maxLevel)
+-- What the lists depend on: class, level, spec or scale, professions, settings.
+local function key()
+	local now = GetTime and GetTime() or 0
+	if lastKey and now - lastKeyAt < 1 then return lastKey end
 	local class = Client.Class()
 	local _, name, from = Gear.Weights()
 	local profs = {}
 	for line, rank in pairs(professions()) do profs[#profs + 1] = line .. "=" .. rank end
 	table.sort(profs)
-	return table.concat({ tostring(class), Client.Level(), maxLevel, tostring(name), tostring(from),
+	lastKey = table.concat({ tostring(class), Client.Level(), tostring(name), tostring(from),
 		tostring(S.Get("gear.bisRaids")), tostring(S.Get("gear.bisCrafted")), tostring(S.Get("gear.bisSod")),
 		table.concat(profs, ","), tostring(Client.Knows(DUAL_WIELD)) }, "|")
+	lastKeyAt = now
+	return lastKey
+end
+
+local function keep()
+	local k = key()
+	local c = kept[k]
+	if not c then
+		local p = S.Quests.Player()
+		p.professions = professions()
+		c = { lists = {}, pools = {}, player = p, class = Client.Class(), dual = Client.Knows(DUAL_WIELD), raids = S.Get("gear.bisRaids"), hidden = Best.HiddenSet() }
+		kept[k] = c
+	end
+	return c
+end
+
+local function idsFor(level)
+	if not ids then
+		ids = {}
+		for id, g in pairs(data()) do
+			local at = g[REQ] or 0
+			ids[at] = ids[at] or {}
+			ids[at][#ids[at] + 1] = id
+		end
+	end
+	return ids[level]
+end
+
+-- One item for this character, the level aside. -> entry or nil (never)
+local function look(id, src)
+	local link = "item:" .. id
+	local equipLoc, _, _, minLevel, quality, name = Client.Info(link)
+	local slots = equipLoc and Gear.SLOTS[equipLoc]
+	if not (slots and Gear.Usable(link, 60)) then return nil end
+	local from = minLevel or 0
+	if from < 40 and not Gear.Usable(link, 39) then from = 40 end -- mail or plate, learned at 40
+	return { id = id, link = link, name = name, quality = quality, minLevel = minLevel, from = from,
+		source = src[1], sources = src, equipLoc = equipLoc, slots = slots, scores = {} }
+end
+
+-- The items that need this level: looked at once, the ones still on their way
+-- from the game again each time. -> { entries }, how many are on their way
+local function poolAt(c, level)
+	local pool = c.pools[level]
+	if not pool then
+		pool = { entries = {}, waiting = {} }
+		c.pools[level] = pool
+		for _, id in ipairs(idsFor(level) or {}) do
+			local g = data()[id]
+			local dungeon = g[DUNGEON] and S.Dungeons and S.Dungeons.Get(g[DUNGEON])
+			if not c.hidden[id] and mayUse(g, c.class, 60) and (c.raids or not (dungeon and dungeon.raid)) then
+				local src = sources(g, c.player)
+				if #src > 0 then
+					if cached(id) then pool.entries[#pool.entries + 1] = look(id, src) else pool.waiting[id] = src end
+				end
+			end
+		end
+	end
+	local pending = 0
+	for id, src in pairs(pool.waiting) do
+		if cached(id) then
+			pool.entries[#pool.entries + 1] = look(id, src)
+			pool.waiting[id] = nil
+		elseif request(id) then pending = pending + 1 end
+	end
+	return pool.entries, pending
+end
+
+-- Its score with the weights for that level (one set to 59, one at 60).
+local function scoreAt(e, level)
+	local set = level >= W.MAX_LEVEL and 2 or 1
+	if not e.scores[set] then e.scores[set] = Gear.Score(e.link, level) or 0 end
+	return e.scores[set]
 end
 
 -- The list for the player's level (and the levels ahead they chose to see).
@@ -284,98 +366,152 @@ function Best.List()
 	return list, pending
 end
 
--- The best per slot among the items this character can get up to maxLevel.
-function Best.ListFor(maxLevel)
-	if not Best.Available() then return {}, 0 end
-	local k = key(maxLevel)
-	if lists[k] then return lists[k][1], lists[k][2] end
-	local class, level = Client.Class(), Client.Level()
-	local raids = S.Get("gear.bisRaids")
-	local p = S.Quests.Player()
-	p.professions = professions()
-	local dual = Client.Knows(DUAL_WIELD)
-	local bySlot = {} -- slot -> { entries }, best first
-	local twoHands = {} -- two-handers, best first
-	local pending = 0
-	local hidden = Best.HiddenSet()
-	for id, g in pairs(data()) do
-		local dungeon = g[DUNGEON] and S.Dungeons and S.Dungeons.Get(g[DUNGEON])
-		if not hidden[id] and mayUse(g, class, maxLevel) and (raids or not (dungeon and dungeon.raid)) then
-			local src = sources(g, p)
-			if #src > 0 then
-				if not cached(id) then
-					if request(id) then pending = pending + 1 end
+-- Once nothing more will come, a page that says "Loading" is told so.
+local recheck = false
+local function recheckLater()
+	if recheck or not (C_Timer and C_Timer.After) then return end
+	recheck = true
+	C_Timer.After(PATIENCE + 1, function()
+		recheck = false
+		for _, c in pairs(kept) do c.lists = {} end
+		S.Fire("GEAR_BEST_UPDATED")
+	end)
+end
+
+-- What fits each slot up to a level. -> { [slot] = { entries } }, { two-handers }, pending
+local function gather(c, maxLevel)
+	local bySlot, twoHands, pending = {}, {}, 0
+	for level = 0, maxLevel do
+		local entries, n = poolAt(c, level)
+		pending = pending + n
+		for _, e in ipairs(entries) do
+			if e.from <= maxLevel and scoreAt(e, maxLevel) > 0 then
+				if e.equipLoc == "INVTYPE_2HWEAPON" then
+					twoHands[#twoHands + 1] = e
 				else
-					local link = "item:" .. id
-					local equipLoc, _, _, minLevel, quality, name = Client.Info(link)
-					local usable, why = Gear.Usable(link)
-					local slots = equipLoc and Gear.SLOTS[equipLoc]
-					local score = slots and usable and (why == nil or (why == "level" and (minLevel or 0) <= maxLevel)) and Gear.Score(link)
-					if score and score > 0 then
-						local e = { id = id, link = link, name = name, quality = quality, score = score, minLevel = minLevel,
-							source = src[1], sources = src, have = have(id), equipLoc = equipLoc }
-						if equipLoc == "INVTYPE_2HWEAPON" then
-							twoHands[#twoHands + 1] = e
-						else
-							for _, slot in ipairs(slots) do
-								if not (slot == 17 and equipLoc == "INVTYPE_WEAPON" and not dual) then
-									local t = bySlot[slot] or {}
-									bySlot[slot] = t
-									t[#t + 1] = e
-								end
-							end
+					for _, slot in ipairs(e.slots) do
+						if not (slot == 17 and e.equipLoc == "INVTYPE_WEAPON" and not c.dual) then
+							local t = bySlot[slot]
+							if not t then t = {} bySlot[slot] = t end
+							t[#t + 1] = e
 						end
 					end
 				end
 			end
 		end
 	end
-	local function byScore(a, b) if a.score ~= b.score then return a.score > b.score end return a.id < b.id end
-	for _, t in pairs(bySlot) do table.sort(t, byScore) end
-	table.sort(twoHands, byScore)
-	local twoHand = twoHands[1]
-	local out = {}
-	local used = {}
-	local function take(slot)
-		for _, e in ipairs(bySlot[slot] or {}) do
-			if not used[e.id] then used[e.id] = true return e end
-		end
+	return bySlot, twoHands, pending
+end
+
+-- Rings, trinkets and one-handers go in either of two slots: the best pair
+-- is set against what you wear so that a piece you wear stays where it is,
+-- and the better of the rest replaces the weaker piece you wear.
+-- best, worn: [slot] = { id, score }; best is changed in place.
+function Best.PairUp(best, worn, a, b)
+	local x, y = best[a], best[b]
+	if not (x and y) then
+		-- One known: it goes against the slot that has it, else the weaker one.
+		local one = x or y
+		if not one then return end
+		local wa, wb = worn[a], worn[b]
+		local to = a
+		if wb and wb.id == one.id then to = b
+		elseif wa and wa.id == one.id then to = a
+		elseif (wb and wb.score or 0) < (wa and wa.score or 0) then to = b end
+		best[a], best[b] = nil, nil
+		best[to] = one
+		return
 	end
+	local wa, wb = worn[a] or { score = 0 }, worn[b] or { score = 0 }
+	if x.id == wa.id or y.id == wb.id then return end
+	if x.id == wb.id or y.id == wa.id or wa.score > wb.score then best[a], best[b] = y, x end
+end
+
+-- What you wear in a slot, scored for a level. -> { link, id, name, quality, score } or nil
+function Best.Worn(slot, level)
+	local link = Client.Equipped(slot)
+	if not link then return nil end
+	local _, _, _, _, quality, name = Client.Info(link)
+	return { link = link, id = tonumber(tostring(link):match("item:(%d+)")), name = name, quality = quality, score = Gear.Score(link, level) or 0 }
+end
+
+-- Each of the list's pieces against what you wear: pct (nil: nothing there),
+-- wearing, worn, and beaten when what you wear is as good or better.
+local function against(list, level)
+	local best, worn = {}, {}
+	for _, e in ipairs(list) do best[e.slot] = e end
+	for _, slot in ipairs(ORDER) do worn[slot] = Best.Worn(slot, level) end
+	local mh, oh = best[16], best[17]
+	local two = mh and mh.slotName == "Two-hand"
+	Best.PairUp(best, worn, 11, 12)
+	Best.PairUp(best, worn, 13, 14)
+	if not two and oh and oh.equipLoc == "INVTYPE_WEAPON" then Best.PairUp(best, worn, 16, 17) end
+	for slot, e in pairs(best) do
+		local w = worn[slot]
+		e.worn, e.wearing = w, w ~= nil and w.id == e.id
+		local mine, theirs = w and w.score or 0, e.score
+		if e == mh and two then mine = mine + (worn[17] and worn[17].score or 0) end
+		-- Two pieces against the two-hander you hold: together.
+		local pair = not two and mh and oh and (slot == 16 or slot == 17) and worn[16] and not worn[17] and Client.Info(worn[16].link) == "INVTYPE_2HWEAPON"
+		if pair then
+			mine, theirs = worn[16].score, mh.score + oh.score
+			e.worn = worn[16]
+		end
+		e.pct = mine > 0 and (theirs - mine) / mine * 100 or nil
+		e.beaten = not e.wearing and mine > 0 and theirs <= mine
+	end
+end
+
+-- The best per slot among the items this character can get up to maxLevel.
+function Best.ListFor(maxLevel)
+	if not Best.Available() then return {}, 0 end
+	local c = keep()
+	if c.lists[maxLevel] then return c.lists[maxLevel][1], c.lists[maxLevel][2] end
+	local bySlot, twoHands, pending = gather(c, maxLevel)
+	if pending > 0 then recheckLater() end
+	local used = {}
+	local function top(list)
+		local best, score
+		for _, e in ipairs(list or {}) do
+			local s = scoreAt(e, maxLevel)
+			if not used[e.id] and (not best or s > score or (s == score and e.id < best.id)) then best, score = e, s end
+		end
+		return best
+	end
+	local function take(slot)
+		local e = top(bySlot[slot])
+		if e then used[e.id] = true end
+		return e
+	end
+	local function score(e) return e and scoreAt(e, maxLevel) or 0 end
+	local twoHand = top(twoHands)
+	local out, noOffHand = {}, false
 	for _, slot in ipairs(ORDER) do
 		local e
 		if slot == 16 then
 			local mh = take(16)
-			local oh = (bySlot[17] or {})[1]
 			-- A two-hander when it beats the best one-hander and off hand together.
-			if twoHand and twoHand.score >= ((mh and mh.score or 0) + (oh and oh.score or 0)) then
-				e = twoHand
-				used.offhand = true
+			if twoHand and score(twoHand) >= score(mh) + score(top(bySlot[17])) then
 				if mh then used[mh.id] = nil end
+				e, noOffHand = twoHand, true
 			else
 				e = mh
 			end
-		elseif slot == 17 then
-			if not used.offhand then e = take(17) end
-		else
+		elseif slot ~= 17 or not noOffHand then
 			e = take(slot)
 		end
 		if e then
-			local equipped = Client.Equipped(slot)
-			local worn = equipped and Gear.Score(equipped) or 0
-			if slot == 16 and e.equipLoc == "INVTYPE_2HWEAPON" then
-				local off = Client.Equipped(17)
-				worn = worn + (off and Gear.Score(off) or 0)
-			end
-			local wornId = equipped and tonumber(tostring(equipped):match("item:(%d+)"))
+			local two = slot == 16 and e.equipLoc == "INVTYPE_2HWEAPON"
 			out[#out + 1] = {
-				slot = slot, slotName = (slot == 16 and e.equipLoc == "INVTYPE_2HWEAPON") and "Two-hand" or Gear.SLOT_NAMES[slot],
-				id = e.id, link = e.link, name = e.name, quality = e.quality, score = e.score, minLevel = e.minLevel,
-				source = e.source, sources = e.sources, wearing = wornId == e.id, have = e.have or wornId == e.id, equipLoc = e.equipLoc,
-				pct = worn > 0 and ((e.score - worn) / worn * 100) or nil,
+				slot = slot, slotName = two and "Two-hand" or Gear.SLOT_NAMES[slot],
+				id = e.id, link = e.link, name = e.name, quality = e.quality, score = score(e), minLevel = e.minLevel, from = e.from,
+				source = e.source, sources = e.sources, equipLoc = e.equipLoc,
 			}
 		end
 	end
-	lists[k] = { out, pending, bySlot, twoHands }
+	against(out, maxLevel)
+	for _, e in ipairs(out) do e.have = e.wearing or have(e.id) end
+	c.lists[maxLevel] = { out, pending, bySlot, twoHands }
 	return out, pending
 end
 
@@ -394,17 +530,18 @@ function Best.Ranked(slot, n)
 	n = n or 10
 	local maxLevel = Client.Level() + (S.Get("gear.bisAhead") or 0)
 	local _, pending = Best.ListFor(maxLevel)
-	local cache = lists[key(maxLevel)]
+	local cache = Best.Available() and keep().lists[maxLevel]
 	if not cache then return {}, pending end
 	local pool = {}
 	for _, e in ipairs(cache[3][slot] or {}) do pool[#pool + 1] = e end
 	if slot == 16 then for _, e in ipairs(cache[4]) do pool[#pool + 1] = e end end
-	table.sort(pool, function(a, b) if a.score ~= b.score then return a.score > b.score end return a.id < b.id end)
+	local function score(e) return scoreAt(e, maxLevel) end
+	table.sort(pool, function(a, b) if score(a) ~= score(b) then return score(a) > score(b) end return a.id < b.id end)
 	local equipped = Client.Equipped(slot)
 	local wornId = equipped and tonumber(tostring(equipped):match("item:(%d+)"))
-	local worn = equipped and Gear.Score(equipped) or 0
+	local worn = equipped and Gear.Score(equipped, maxLevel) or 0
 	local off = slot == 16 and Client.Equipped(17)
-	local wornBoth = worn + (off and Gear.Score(off) or 0)
+	local wornBoth = worn + (off and Gear.Score(off, maxLevel) or 0)
 	local out = {}
 	for _, e in ipairs(pool) do
 		if #out >= n then break end
@@ -412,10 +549,10 @@ function Best.Ranked(slot, n)
 		local against = two and wornBoth or worn
 		out[#out + 1] = {
 			rank = #out + 1, slot = slot, slotName = two and "Two-hand" or Gear.SLOT_NAMES[slot],
-			id = e.id, link = e.link, name = e.name, quality = e.quality, score = e.score, minLevel = e.minLevel,
+			id = e.id, link = e.link, name = e.name, quality = e.quality, score = score(e), minLevel = e.minLevel,
 			source = e.source, sources = e.sources, wearing = wornId == e.id,
 			have = wornId == e.id or have(e.id),
-			pct = against > 0 and ((e.score - against) / against * 100) or nil,
+			pct = against > 0 and ((score(e) - against) / against * 100) or nil,
 		}
 	end
 	return out, pending
@@ -437,15 +574,15 @@ Best.Have = have
 
 -- Is item `id` the best for its slot, at the player's level or at the level
 -- it needs when that is higher ("for your level and up")?
--- -> level it is best for, slot name; or nil.
+-- -> level it is best for, slot name; or nil (also when what you wear beats it).
 function Best.IsBest(id)
 	local g = id and data()[id]
-	if not g then return nil end
+	if not g or not mayUse(g, Client.Class(), 60) then return nil end
 	local level = Client.Level()
 	local at = math.max(level, g[REQ] or 0)
 	if at > 60 then return nil end
 	for _, e in ipairs((Best.ListFor(at))) do
-		if e.id == id then return at, e.slotName end
+		if e.id == id and not e.beaten then return at, e.slotName end
 	end
 	return nil
 end
@@ -514,14 +651,17 @@ end
 S.On("READY", function() seen = nil Best.CheckBags() end)
 S.RegisterEvent("BAG_UPDATE_DELAYED", function() Best.CheckBags() end)
 
--- Rebuild as items arrive from the server (at most twice a second).
-local waiting = false
-local function soon()
+-- Fill in as items arrive from the server, or start over when the talents or
+-- weights changed (at most twice a second).
+local waiting, over = false, false
+local function soon(all)
+	over = over or all or false
 	if waiting then return end
 	waiting = true
 	local function run()
 		waiting = false
-		Best.Clear()
+		if over then Best.Clear() else for _, c in pairs(kept) do c.lists = {} end end
+		over = false
 		S.Fire("GEAR_BEST_UPDATED")
 	end
 	if C_Timer and C_Timer.After then C_Timer.After(0.5, run) else run() end
@@ -531,6 +671,5 @@ S.RegisterEvent("GET_ITEM_INFO_RECEIVED", function(_, id) if id and requested[id
 for _, ev in ipairs({ "PLAYER_LEVEL_UP", "PLAYER_EQUIPMENT_CHANGED", "QUEST_TURNED_IN" }) do
 	S.RegisterEvent(ev, function() Best.Clear() end)
 end
--- Gear's own refresh (talents, items arriving): at most twice a second.
-S.On("GEAR_UPDATED", function() soon() end)
-S.On("SETTING_CHANGED", function(path) if type(path) == "string" and path:find("^gear%.") then Best.Clear() end end)
+S.On("GEAR_UPDATED", function(why) if why ~= "items" then soon(true) end end)
+S.On("SETTING_CHANGED", function(path) if type(path) == "string" and (path == "*" or path:find("^gear")) then Best.Clear() end end)

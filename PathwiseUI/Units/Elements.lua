@@ -4,7 +4,9 @@
 -- game's own frames read them, else the whole list). Their icons always show
 -- (Texture:SetTexture takes secret values); a stack count and the cooldown
 -- spiral only when the numbers are readable, because Cooldown:SetCooldown
--- does not take secrets from addon code (Forever's API documentation).
+-- does not take secrets from addon code (Forever's API documentation). In a
+-- fight the game's own containers draw the unit frames' rows instead, times
+-- and all (Boxes.lua); these rows are the nameplates' and the fallback.
 -- Cast bars: UnitCastingInfo / UnitChannelInfo. The spell's name and icon
 -- always show; the bar fills by time. When the times are secret (enemies'
 -- casts), the cast's duration object (UnitCastingDuration /
@@ -112,7 +114,8 @@ local DISPEL = { Magic = "magic", Curse = "curse", Disease = "disease", Poison =
 --   "slots": GetAuraSlots and GetAuraDataBySlot, as AuraUtil.ForEachAura
 --     reads them for the game's own buff frame (Blizzard_FrameXMLUtil/AuraUtil.lua);
 --   "list": GetUnitAuras, a plain list whose contents may be secret.
--- The first way that gives any aura wins; "refused" when every way errors.
+-- The first way that gives any aura wins (between fights, the first that
+-- answers, even with none); "refused" when every way errors.
 local function usable(d) return d ~= nil and pcall(function() return d.icon end) end
 local function byIndex(A, unit, filter, max)
 	if not A.GetAuraDataByIndex then return nil end
@@ -155,9 +158,10 @@ function U.ReadAuras(unit, filter, max)
 	local A = C_UnitAuras
 	if not A then return {}, "no aura API" end
 	local empty
+	local plain = not (InCombatLockdown and InCombatLockdown())
 	for _, w in ipairs(WAYS) do
 		local out = w[2](A, unit, filter, max)
-		if out and #out > 0 then return out, w[1] end
+		if out and (plain or #out > 0) then return out, w[1] end
 		empty = empty or (out and w[1])
 	end
 	if empty then return {}, empty end
@@ -263,6 +267,7 @@ ns.Commands.auras = function() U.ReportAuras() end
 
 function U.UpdateAuras(f)
 	if not f.auras then return end
+	if U.FightAuras and U.FightAuras(f) then return end -- the game draws them (Boxes.lua)
 	if f.buffs then
 		local n = updateRow(f, f.buffs)
 		local moved = (n > 0) ~= ((f.buffs.n or 0) > 0)
@@ -332,7 +337,7 @@ function U.UpdateCast(f)
 		channel = true
 	end
 	if not has(name) then U.EndCast(f, f.pwInterrupted) f.pwInterrupted = nil return end
-	cb.pwEnding = false
+	cb.pwEnding, cb.pwRed = false, nil
 	ns.Anim.Set(cb, "alpha", 1)
 	cb:SetAlpha(1)
 	cb.text:SetText(name)
@@ -359,16 +364,27 @@ function U.UpdateCast(f)
 		cb.start, cb.finish = nil, nil
 		cb:SetValue(1)
 	end
+	-- Grey when it can't be interrupted. For another's cast that is secret in
+	-- a fight: the game picks the color then.
 	local locked = readable(notInterruptible)
+	local secret = locked == nil and has(notInterruptible)
+	local function paint(tex)
+		if not (secret and type(tex) == "table" and tex.SetVertexColorFromBoolean and CreateColor) then return end
+		local m, a = T.Color("muted"), T.Color("accent")
+		pcall(tex.SetVertexColorFromBoolean, tex, notInterruptible, CreateColor(m[1], m[2], m[3], 1), CreateColor(a[1], a[2], a[3], 1))
+	end
 	local c = locked and T.Color("muted") or T.Color("accent")
 	if drain then
-		cb.track:SetColorTexture(c[1], c[2], c[3], 1)
+		if secret then cb.track:SetColorTexture(1, 1, 1, 1) else cb.track:SetColorTexture(c[1], c[2], c[3], 1) end
+		cb.track:SetVertexColor(1, 1, 1, 1)
+		paint(cb.track)
 		cb.track:Show()
 		local g = T.Color("bg")
 		cb:SetStatusBarColor(g[1], g[2], g[3])
 	else
 		cb.track:Hide()
 		cb:SetStatusBarColor(c[1], c[2], c[3])
+		paint(cb.GetStatusBarTexture and cb:GetStatusBarTexture())
 	end
 	cb:Show()
 end
@@ -401,11 +417,13 @@ end
 -- fades out instead of vanishing.
 function U.EndCast(f, interrupted)
 	local cb = f.castbar
-	if not cb or not cb:IsShown() or cb.pwEnding then
+	-- "Stopped" and "interrupted" are two events, in either order: a bar
+	-- already fading out can still turn red, once.
+	if not cb or not cb:IsShown() or (cb.pwEnding and (cb.pwRed or not interrupted)) then
 		if cb and not cb:IsShown() then cb.start, cb.finish = nil, nil end
 		return
 	end
-	cb.pwEnding = true
+	cb.pwEnding, cb.pwRed = true, interrupted and true or nil
 	cb.start, cb.finish = nil, nil
 	U.PlainCastRange(cb)
 	if interrupted then

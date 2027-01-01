@@ -215,6 +215,7 @@ function Card.Stats()
 	if not (K and ns.Get("tracker.shown")) then return nil end
 	local s = K.Stats()
 	local lvl = K.Level()
+	if lvl >= (GetMaxPlayerLevel and GetMaxPlayerLevel() or 60) then return nil end -- nothing left to count
 	local bits = {}
 	if s.xpPerHour then bits[#bits + 1] = (s.xpPerHour >= 1000 and (ns.L("%.1fk")):format(s.xpPerHour / 1000) or tostring(floor(s.xpPerHour))) .. ns.L(" XP/h") end
 	if s.secondsToLevel then bits[#bits + 1] = (ns.L("%s to %d")):format(K.Duration(s.secondsToLevel), lvl + 1) end
@@ -399,7 +400,7 @@ ns.On("TRACKER_UPDATED", refreshIfShown)
 ns.On("PLAYER_COORDS", function()
 	if not Card.Shown() then return end
 	local xy = not ns.Get("guide.compact") and ns.Coords and ns.Coords.Text()
-	if (xy ~= nil) ~= (W.coords:IsShown() and true or false) then Card.Refresh()
+	if (xy and true or false) ~= (W.coords:IsShown() and true or false) then Card.Refresh()
 	elseif xy then W.coords:SetText(ns.L("You  ") .. xy) end
 end)
 ns.On("SETTING_CHANGED", function(path)

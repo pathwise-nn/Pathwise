@@ -89,47 +89,17 @@ end
 -- Nobody has drop chances for Forever, so these are only for the order.
 local LUCK = { quest = 1, vendor = 1, craft = 1, dungeon = 0.25, drop = 0.1, world = 0.05 }
 
-local function wornIn(slot)
-	local link = Client.Equipped(slot)
-	if not link then return nil end
-	local _, _, _, _, quality, name = Client.Info(link)
-	return { link = link, id = tonumber(tostring(link):match("item:(%d+)")), name = name, quality = quality, score = Gear.Score(link) or 0 }
-end
-
--- Rings, trinkets and one-handers go in either of two slots: the best pair
--- is set against what you wear so that a piece you wear stays where it is,
--- and the better of the rest replaces the weaker piece you wear.
-local function pairUp(best, worn, a, b)
-	local x, y = best[a], best[b]
-	if not (x and y) then
-		-- One known: it goes against the slot that has it, else the weaker one.
-		local one = x or y
-		if not one then return end
-		local wa, wb = worn[a], worn[b]
-		local to = a
-		if wb and wb.id == one.id then to = b
-		elseif wa and wa.id == one.id then to = a
-		elseif (wb and wb.score or 0) < (wa and wa.score or 0) then to = b end
-		best[a], best[b] = nil, nil
-		best[to] = one
-		return
-	end
-	local wa, wb = worn[a] or { score = 0 }, worn[b] or { score = 0 }
-	if x.id == wa.id or y.id == wb.id then return end
-	if x.id == wb.id or y.id == wa.id or wa.score > wb.score then best[a], best[b] = y, x end
-end
-
 function Plan.Build()
 	local level = Client.Level()
 	local at = Plan.Level()
 	local list, pending = Best.ListFor(at)
 	local best, worn = {}, {}
 	for _, e in ipairs(list) do best[e.slot] = e end
-	for _, slot in ipairs(Best.ORDER) do worn[slot] = wornIn(slot) end
-	pairUp(best, worn, 11, 12)
-	pairUp(best, worn, 13, 14)
+	for _, slot in ipairs(Best.ORDER) do worn[slot] = Best.Worn(slot, at) end
+	Best.PairUp(best, worn, 11, 12)
+	Best.PairUp(best, worn, 13, 14)
 	local two = best[16] and best[16].slotName == "Two-hand"
-	if not two and best[16] and best[17] and best[17].equipLoc == "INVTYPE_WEAPON" then pairUp(best, worn, 16, 17) end
+	if not two and best[16] and best[17] and best[17].equipLoc == "INVTYPE_WEAPON" then Best.PairUp(best, worn, 16, 17) end
 
 	-- The hands count together: a two-hander against both, or two pieces
 	-- against the two-hander you hold.
@@ -156,7 +126,7 @@ function Plan.Build()
 			row.pct = against > 0 and row.gain / against * 100 or nil
 			if w and w.id == e.id or row.gain <= 0 then row.state, row.gain = "best", 0
 			elseif Best.Have(e.id) then row.state = "have"
-			elseif (e.minLevel or 0) > level then row.state = "later"
+			elseif (e.from or e.minLevel or 0) > level then row.state = "later"
 			else row.state = "get" end
 			if slot ~= 16 and slot ~= 17 then top = top + math.max(against, e.score) end
 		elseif w then
@@ -175,7 +145,7 @@ function Plan.Build()
 	have, top = have + wornHands, top + math.max(wornHands, bestHands)
 	-- Two pieces instead of a two-hander: neither is worth it alone.
 	if not two and worn[16] and not worn[17] and handsGain > 0 and best[17] and best[16] and best[16].score < worn[16].score then
-		bySlot[16].state, bySlot[16].gain, bySlot[16].together = Best.Have(best[16].id) and "have" or ((best[16].minLevel or 0) > level and "later" or "get"), handsGain / 2, true
+		bySlot[16].state, bySlot[16].gain, bySlot[16].together = Best.Have(best[16].id) and "have" or ((best[16].from or best[16].minLevel or 0) > level and "later" or "get"), handsGain / 2, true
 		bySlot[17].gain, bySlot[17].together = handsGain / 2, true
 		bySlot[16].pct = handsGain / wornHands * 100
 		bySlot[17].pct = bySlot[16].pct

@@ -165,7 +165,7 @@
 165	Dal livello %d
 166	Dal libro
 167	Dalla missione
-168	Dalla guida di Forever di wow-professions.com, scritta durante la beta
+168	Dalla guida di Forever di wow-professions.com, letta a novembre 2026
 169	Dal tuo registro missioni
 170	Guida completa
 171	Guida completa o compatta
@@ -352,7 +352,7 @@
 352	Rosa
 353	Percorso
 354	Percorso %d / %d
-355	Percorso in arrivo
+355	Nessun percorso Pathwise qui
 356	Percorso completato
 357	Percorso: nessuno
 358	Percorsi

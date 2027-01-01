@@ -480,7 +480,7 @@ local function drawOverview(log, key)
 			local x = ((i - 1) % 2) * (half + 24)
 			local line = ("Level %d"):format(l.level)
 			text(c, x, y, half, line, "body", "text")
-			local ny = text(c, x, y, half, St.Duration(l.t) .. "  ·  " .. St.RateText(l.xp, l.t), "meta", "text2", "RIGHT")
+			local ny = text(c, x, y, half, St.Duration(l.t) .. (l.level < (GetMaxPlayerLevel and GetMaxPlayerLevel() or 60) and "  ·  " .. St.RateText(l.xp, l.t) or ""), "meta", "text2", "RIGHT")
 			if i % 2 == 0 or i == #d.levels or i == 12 then y = ny + 6 end
 		end
 	end
@@ -517,7 +517,7 @@ local function drawOverview(log, key)
 		draw()
 	end)
 	y = y + 36
-	y = text(c, 0, y, width, "Kept on your computer for every character on this account. Not counted: time AFK and loading screens. Not yet checked in game.", "small", "muted")
+	y = text(c, 0, y, width, "Kept on your computer for every character on this account. Not counted: time AFK and loading screens.", "small", "muted")
 	return y + 8
 end
 
@@ -595,7 +595,7 @@ local function drawMap(log, viewH)
 	local c, width = W.child, W.pageW
 	local y = 0
 	local conts = St.Continents(log)
-	if #conts == 0 then
+	if #conts == 0 and #St.Zones(log, 10) == 0 then
 		return text(c, 0, y, width, "No map yet: your path and the places you spend time show here once you have played a little with Insights on.", "meta", "muted")
 	end
 	local zones = St.Zones(log, 10)
@@ -603,7 +603,7 @@ local function drawMap(log, viewH)
 	local cont
 	for _, k in ipairs(conts) do if k.id == state.cont then cont = k end end
 	for _, k in ipairs(zones) do if k.id == state.cont then cont = k end end
-	cont = cont or conts[1]
+	cont = cont or conts[1] or zones[1]
 	state.cont = cont.id
 
 	-- The continents, then the zones you spent the most time in.

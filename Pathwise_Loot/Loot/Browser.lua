@@ -1,8 +1,10 @@
 -- Pathwise Loot's window, laid out like Pathwise's recipe book: a tab per
 -- boss along the top (its portrait, else the icon of its best drop), the boss's name, a button
 -- per kind of item (all, armor, weapons, jewelry, other), a card per item in
--- as many columns as fit, and a footer with "Show" (everything, or only what
--- your class can use) and the arrows to the boss before or after.
+-- as many columns as fit, and a footer with "Show" (everything, only what your
+-- class can use, or only what is for your spec: Spec.lua) and the arrows to the
+-- boss before or after. After the bosses, a tab for the gear of the instance's
+-- rares and other monsters.
 --
 -- "All instances" opens the contents: a card per dungeon or raid (For you,
 -- Dungeons, Raids, Your wishlist along the top). "For you" ranks what is
@@ -202,14 +204,6 @@ end
 B.KINDS = L.SLOT_FILTERS
 local GROUPS = { { "For you", "worth" }, { "Dungeons", "dungeon" }, { "Raids", "raid" }, { "Your wishlist", "wishlist" } }
 
-local function passesClass(it) return not ns.Get("loot.usable") or L.Usable(it) end
-
-local function whereOf(eid)
-	local e = eid and L.Encounter(eid)
-	if not e then return nil end
-	local inst = e.map and L.Instance(e.map)
-	return inst and (e.name .. ", " .. inst.name) or e.name
-end
 
 -- The item cards for the current view, before the kind filter: { d, ... }
 local function allItems()
@@ -217,12 +211,12 @@ local function allItems()
 	if state.mode == "boss" and state.boss then
 		local e = L.Encounter(state.boss)
 		for _, entry in ipairs(e and e.loot or {}) do
-			out[#out + 1] = { item = entry.id, encounter = state.boss, entry = entry }
+			out[#out + 1] = { item = entry.id, encounter = state.boss, entry = entry, where = entry.from }
 		end
 	elseif state.mode == "wishlist" then
-		for _, w in ipairs(L.Wishlist()) do out[#out + 1] = { item = w.item, encounter = w.encounter, where = whereOf(w.encounter) } end
+		for _, w in ipairs(L.Wishlist()) do out[#out + 1] = { item = w.item, encounter = w.encounter, where = L.Where(w.encounter, w.item) } end
 	elseif state.mode == "search" then
-		for _, s in ipairs(L.Search(state.text)) do out[#out + 1] = { item = s.item, encounter = s.encounter, where = whereOf(s.encounter) } end
+		for _, s in ipairs(L.Search(state.text)) do out[#out + 1] = { item = s.item, encounter = s.encounter, where = L.Where(s.encounter, s.item) } end
 	end
 	return out
 end
@@ -232,7 +226,7 @@ local function itemRows()
 	local kind = ns.Get("loot.slot")
 	for _, d in ipairs(before) do
 		local it = L.Item(d.item)
-		if passesClass(it) and L.SlotMatches(it, kind) then out[#out + 1] = d end
+		if L.Shows(it) and L.SlotMatches(it, kind) then out[#out + 1] = d end
 	end
 	return out, #before
 end
@@ -383,7 +377,9 @@ local function itemCard(x, y, w, d)
 	if it.level and it.level > 0 then bits[#bits + 1] = ("level %d"):format(it.level) end
 	if d.where then bits[#bits + 1] = d.where end
 	local usable = L.Usable(it)
-	if not usable then bits[#bits + 1] = "not for your class" end
+	local fits = not usable and "class" or L.Fits(it)
+	if fits == "class" then bits[#bits + 1] = "not for your class"
+	elseif fits == false then bits[#bits + 1] = "not for your spec" end
 	b.sub:SetWidth(max(40, w - 80))
 	b.sub:SetText(table.concat(bits, "  ·  "))
 
@@ -394,7 +390,7 @@ local function itemCard(x, y, w, d)
 	b.pwWished = wished
 
 	cardLook(b, up and true or false)
-	b:SetAlpha(usable and 1 or 0.55)
+	b:SetAlpha(not usable and 0.55 or fits == false and 0.75 or 1)
 	return b
 end
 
@@ -582,6 +578,7 @@ local function tab(i)
 			GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
 			GameTooltip:SetText(e.name, 1, 1, 1)
 			local n = #e.loot
+			if e.others then GameTooltip:AddLine("Gear of its rare and named monsters that no boss drops", 0.6, 0.69, 0.75) end
 			GameTooltip:AddLine(n > 0 and ("%d item%s"):format(n, n == 1 and "" or "s") or "No drops known yet", 0.6, 0.69, 0.75)
 			if e.kills > 0 then GameTooltip:AddLine(("You have seen %d kill%s"):format(e.kills, e.kills == 1 and "" or "s"), 0.6, 0.69, 0.75) end
 			GameTooltip:Show()
@@ -732,6 +729,8 @@ local function build()
 	W.showAll:SetPoint("LEFT", W.showLabel, "RIGHT", 8, 0)
 	W.showMine = segment(f, "For my class", function() ns.Set("loot.usable", true) end)
 	W.showMine:SetPoint("LEFT", W.showAll, "RIGHT", 3, 0)
+	W.showSpec = segment(f, "For my spec", function() ns.Set("loot.usable", "spec") end)
+	W.showSpec:SetPoint("LEFT", W.showMine, "RIGHT", 3, 0)
 	W.next = T.Button(f, ">", "default", function() B.Turn(1) end)
 	W.next:SetWidth(28)
 	W.next:SetPoint("RIGHT", f, "BOTTOMRIGHT", -PAD - 6, FOOT_H / 2)
@@ -777,7 +776,7 @@ end
 local function bossesOf(inst)
 	if not inst then return {} end
 	local w = state.wing and inst.wings and inst.wings[state.wing]
-	return w and w.encounters or inst.encounters
+	return w and w.encounters or L.Pages(inst)
 end
 
 -- The wing of a boss, by its index in inst.wings.
@@ -933,6 +932,7 @@ local function drawItems(rows, empty, note)
 	return y
 end
 
+local RARES = "Gear that only one or two monsters have, none of them a boss. A rare one is not always there."
 local SOURCE = "Drops: QuestieDB's Forever data, drops players sent in, and what you see drop as you play. No drop chances: neither QuestieDB nor the game has them for Forever."
 
 -- The kind buttons for these items, with their counts.
@@ -942,7 +942,7 @@ local function kindChapters(items)
 		local n, seen = 0, 0
 		for _, d in ipairs(items) do
 			local it = L.Item(d.item, true)
-			if passesClass(it) and L.SlotMatches(it, k[2]) then
+			if L.Shows(it) and L.SlotMatches(it, k[2]) then
 				n = n + 1
 				if d.entry and d.entry.seen then seen = seen + 1 end
 			end
@@ -978,9 +978,14 @@ local function groupIndex()
 end
 
 local function drawFooter(label, canBack, canOn, filters)
-	local mine = ns.Get("loot.usable") and true or false
-	W.showAll:SetOn(not mine)
-	W.showMine:SetOn(mine)
+	local show = ns.Get("loot.usable")
+	W.showAll:SetOn(not show)
+	W.showMine:SetOn(show and show ~= "spec" or false)
+	W.showSpec:SetOn(show == "spec")
+	local _, spec = L.Spec()
+	W.showSpec.pwText:SetText(spec and ("For " .. spec) or "For my spec")
+	T.FitText(W.showSpec, W.showSpec.pwText, 18)
+	W.showSpec:SetShown(filters)
 	W.showLabel:SetShown(filters)
 	W.showAll:SetShown(filters)
 	W.showMine:SetShown(filters)
@@ -1051,6 +1056,7 @@ function draw()
 		if inst then bits[#bits + 1] = inst.name .. (levelsText(inst) and ("  ·  level " .. levelsText(inst)) or "") end
 		local wi = wingOf(inst, state.boss)
 		if wi then bits[#bits + 1] = inst.wings[wi].name end
+		if e and e.chest then bits[#bits + 1] = "loot in: " .. e.chest end
 		if e and e.kills > 0 then bits[#bits + 1] = ("you have seen %d kill%s"):format(e.kills, e.kills == 1 and "" or "s") end
 		local items = allItems()
 		local rows, before = itemRows()
@@ -1061,9 +1067,9 @@ function draw()
 		placeScroll(y)
 		shown = rows
 		local empty = #items == 0 and "No drops known for this boss yet: they fill in as you see them drop." or "Nothing of this kind. Pick All, or Show: Everything."
-		h = drawItems(rows, empty, SOURCE)
+		h = drawItems(rows, empty, e and e.others and (RARES .. " " .. SOURCE) or SOURCE)
 		local i = indexOf(bosses, state.boss) or 1
-		drawFooter(("Boss %d / %d"):format(i, #bosses), i > 1, i < #bosses, true)
+		drawFooter(("%s %d / %d"):format(e and e.others and "Page" or "Boss", i, #bosses), i > 1, i < #bosses, true)
 	elseif state.mode == "contents" or state.mode == "wishlist" then
 		y = drawWings(y, nil)
 		y = drawTabs(y, {})
@@ -1264,6 +1270,7 @@ function B.IsShown() return W.frame ~= nil and W.frame:IsShown() end
 local function refresh() if W.frame and W.frame:IsShown() then draw() end end
 ns.On("LOOT_SEEN", refresh)
 ns.On("ITEMS_CHANGED", refresh)
+ns.On("WORTH_CHANGED", function() if state.mode ~= "worth" then refresh() end end) -- your talents or gear changed
 ns.On("WISHLIST_CHANGED", refresh)
 ns.On("WORTH_CHANGED", function() if state.mode == "worth" then refresh() end end)
 ns.On("FONTS_READY", refresh)

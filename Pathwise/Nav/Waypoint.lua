@@ -74,6 +74,17 @@ function Nav.Sample()
 	return "travel", dist, rotation
 end
 
+-- With the arrow and the compass both hidden nobody looks: then a change of
+-- your coordinates does, so a "go to" step still ends when you get there.
+local told
+ns.On("PLAYER_COORDS", function()
+	if not target or told == target or ns.Get("compass.shown") or ns.Get("arrow.shown") then return end
+	if (Nav.Sample()) == "arrived" then
+		told = target
+		ns.Fire("WAYPOINT_ARRIVED", target)
+	end
+end)
+
 -- What the arrow sees, as text for bug reports (Waypoint & tools, /pw debug).
 function Nav.DebugText()
 	local C = ns.Compat

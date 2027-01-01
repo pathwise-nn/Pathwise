@@ -71,7 +71,7 @@ function H.TooltipLine(link)
 		return left, ("Upgrade at level %d%s"):format(v.minLevel or 0, v.pct and (" (+%.1f%%)"):format(v.pct) or ""), T.Color("warning"), detail
 	end
 	if g == "cant" then
-		return left, ({ armor = "You can't wear this armour", weapon = "You can't use this weapon", shield = "You can't use shields" })[v.reason] or "Not for you", T.Color("muted")
+		return left, ({ armor = "You can't wear this armour", weapon = "You can't use this weapon", shield = "You can't use shields", relic = "You can't use this relic" })[v.reason] or "Not for you", T.Color("muted")
 	end
 	local later = v.minLevel and v.minLevel > Gear.Client.Level() and (" · from level %d"):format(v.minLevel) or ""
 	if g == "same" then

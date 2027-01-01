@@ -16,7 +16,10 @@
 --   * What a boss drops: QuestieDB's Forever item data (npcDrops), corrected
 --     the way build.lua corrects it. Items that drop from more than
 --     MAX_SOURCES monsters are world or trash drops and left out. QuestieDB
---     has no drop chances, so neither does this.
+--     has no drop chances, so neither does this. A boss whose loot lies in a
+--     chest has the chest's (objectDrops; CHESTS below).
+--   * "Rares and others": gear of an instance's other monsters that at most
+--     RARE_SOURCES monsters or chests have (Jed Runewatcher, Panzor).
 --   * The items themselves: Forever's Item table (slot, type; an item the
 --     client does not have is left out) and ItemSparse (name, quality, item
 --     level, level, classes). ItemSparse holds only some items; for the
@@ -37,6 +40,7 @@ local OUT = arg[3] or "Pathwise_Loot/Data/Loot.lua"
 assert(QDB and WAGO, "usage: lua5.1 tools/data/loot.lua <questiedb-dir> <wago-build-dir> [output-file]")
 
 local MAX_SOURCES = 12
+local RARE_SOURCES = 2
 
 local function log(...) io.stderr:write(table.concat({ ... }, " "), "\n") end
 
@@ -50,6 +54,7 @@ arg = { QDB, "nothing" }
 local Q = assert(dofile("tools/data/build.lua"), "build.lua returned nothing")
 arg = saved
 local db, NK, IK = Q.db, Q.npcKeys, Q.itemKeys
+assert(IK.objectDrops, "QuestieDB's item keys have no objectDrops")
 
 -- The QuestieDB commit, as in build.lua: PATHWISE_QUESTIEDB_COMMIT when set,
 -- else QDB's own git checkout (never the repository QDB merely sits in).
@@ -245,7 +250,8 @@ do
 end
 
 -- The monsters of a fight named after a group or a title, by QuestieDB's
--- name, each inside the instance.
+-- name, each inside the instance; or, where QuestieDB has the monster but no
+-- place for it in the instance, by its creature id.
 --   3340: the row's own name.
 --   3341: QuestieDB's title for Anara Chillwind, "Priestess of the Eclipse".
 --   3342: the row's own name; the client's achievement counts Elder Minderel.
@@ -259,9 +265,50 @@ local MEMBERS = {
 	[3342] = { "Ala'ro" },
 	[3347] = { "Elder Sendariel", "Lady Starsong", "Baelin Ashleaf", "Mave Whisperwind" },
 	[3339] = { "Basaltus", "Vaelorian" },
+	-- Councils and fights the client names as a group. Their members are
+	-- Classic's, each with its own drops in QuestieDB.
+	[715] = { "Emperor Vek'lor", "Emperor Vek'nilash" }, -- Twin Emperors
+	[710] = { "Lord Kri", "Princess Yauj", "Vem" }, -- Silithid Royalty
+	[230] = { "Gorosh the Dervish", "Grizzle", "Eviscerator", "Ok'thor the Breaker", "Anub'shiah", "Hedrum the Creeper" }, -- Ring of Law
+	[2791] = { "Watchman Doomgrip", "Warbringer Construct" }, -- The Vault
+	[548] = { "Baelog", "Eric \"The Swift\"", "Olaf" }, -- The Lost Dwarves
+	[2957] = { "Ogom the Wretched" }, -- with Jammal'an the Prophet; a player saw both drop in one fight
+	[2954] = { "Gasher", "Loro", "Hukku", "Zolo", "Mijan", "Zul'Lor" }, -- Atal'ai Defenders
+	[2742] = { "Sneed's Shredder" }, -- Sneed climbs out of it; a player saw its Buzzer Blade under this fight
+	-- Forever's own: the client's row and QuestieDB spell the boss differently.
+	[3453] = { "War Handler Ashka" }, -- "Handler Ashka"
+	[3451] = { "Overlord Mugg" }, -- "Overseer Mugg"; the client's achievement says Overlord Mugg
+	[3355] = { "The Baron" }, -- The Butcher; a player saw its drops at two Butcher kills
+	[3499] = { "Tor'Rel" }, -- Ravasaur Hunters; a player saw its drop there
+	[3485] = { "Darlissa" }, -- Torment of the Sayaad
+	[3478] = { "Deathless Marrow" }, -- Deathless Guardians: the only one of them QuestieDB has
+	[3063] = { "Gyth" }, -- Rend Blackhand rides him in; one fight
+	[3301] = { "Arcanic Enigma" }, -- Mana Elemental; a player saw its robes there
+	-- Creatures of this name QuestieDB has no place for, or (Gahz'ranka, the
+	-- world bosses) a place that is not the client's map of the fight. Each
+	-- is the only boss of its name.
+	[788] = { 15082, 15083, 15084, 15085 }, -- Edge of Madness: Gri'lek, Hazza'rah, Renataki, Wushoolay
+	[790] = { 15114 }, -- Gahz'ranka
+	[3026] = { 12397 }, -- Lord Kazzak
+	[3027] = { 6109 }, -- Azuregos
+	[3079] = { 14435 }, -- Prince Thunderaan
+	[3111] = { 14889 }, [3112] = { 14888 }, [3113] = { 14890 }, [3114] = { 14887 }, -- Emeriss, Lethon, Taerar, Ysondre
 }
 
-local matched, byRule, byCriteria = 0, { 0, 0, 0, 0 }, {}
+-- Bosses whose loot lies in a chest: QuestieDB's objects, by id.
+local CHESTS = {
+	[671] = { 179703 }, -- Majordomo Executus: Cache of the Firelord
+	[1121] = { 181366 }, -- The Four Horsemen: Four Horsemen Chest
+	[243] = { 169243 }, -- The Seven: Chest of The Seven
+	[230] = { 181074 }, -- Ring of Law: Arena Spoils
+	[2791] = { 161495, 160836 }, -- The Vault: Secret Safe, Relic Coffer
+	[3348] = { 673725 }, -- Nythus the Dreambound: Dreambound Cache
+	[3487] = { 665113 }, -- Del'lynar Songwood: Del'lynar's Effects
+	[3760] = { 181083 }, -- Jarien and Sothos: Sothos and Jarien's Heirlooms
+	[3490] = { 651023 }, -- Sonya Darkhallow: Cache of the Warden (it holds the Signet of Darkhallow)
+}
+
+local byRule, byCriteria = { 0, 0, 0, 0 }, {}
 for id, enc in pairs(encounters) do
 	local inst = instances[enc.map]
 	local areas = {}
@@ -303,8 +350,10 @@ for id, enc in pairs(encounters) do
 	end
 	for _, name in ipairs(MEMBERS[id] or {}) do
 		local found = false
-		for _, nid in ipairs(npcsByName[norm(name)] or {}) do
-			if inside(nid, areas) then
+		local byId = type(name) == "number"
+		assert(not byId or type(db.Npc[name]) == "table", "QuestieDB has no creature " .. tostring(name))
+		for _, nid in ipairs(byId and { name } or npcsByName[norm(name)] or {}) do
+			if byId or inside(nid, areas) then
 				found = true
 				local have = false
 				for _, n in ipairs(enc.npcs) do have = have or n == nid end
@@ -314,7 +363,7 @@ for id, enc in pairs(encounters) do
 		assert(found, "no " .. name .. " inside " .. inst.name)
 	end
 	table.sort(enc.npcs)
-	if #enc.npcs > 0 then matched = matched + 1 else unmatched[#unmatched + 1] = ("%s (%s)"):format(enc.name, inst.name) end
+	if #enc.npcs == 0 then unmatched[#unmatched + 1] = ("%s (%s)"):format(enc.name, inst.name) end
 end
 table.sort(unmatched)
 
@@ -352,6 +401,25 @@ local sparse, itemRows = {}, {}
 for _, r in ipairs(csv("ItemSparse")) do sparse[tonumber(r.ID)] = r end
 for _, r in ipairs(csv("Item")) do itemRows[tonumber(r.ID)] = r end
 
+-- Chest contents: object id -> { item ids }, the same limit on sources.
+local heldBy = {}
+for iid, it in pairs(db.Item) do
+	local from = type(it) == "table" and it[IK.objectDrops]
+	if type(from) == "table" and #from > 0 and #from <= MAX_SOURCES and itemRows[iid] then
+		for _, oid in ipairs(from) do
+			heldBy[oid] = heldBy[oid] or {}
+			table.insert(heldBy[oid], iid)
+		end
+	end
+end
+local chestDrops = 0
+for eid, list in pairs(CHESTS) do
+	assert(encounters[eid], "chests: no boss " .. eid)
+	for _, oid in ipairs(list) do
+		assert(type(db.Object[oid]) == "table" and heldBy[oid], ("chests: QuestieDB has no loot in object %d"):format(oid))
+	end
+end
+
 local dropsOf = {} -- npc id -> { item ids }
 for iid, it in pairs(db.Item) do
 	local drops = type(it) == "table" and it[IK.npcDrops]
@@ -382,7 +450,29 @@ do
 	end
 end
 
-local items, withLoot, drops = {}, 0, 0
+local items = {}
+local function quality(iid) return sparse[iid] and tonumber(sparse[iid].OverallQualityID) or 0 end
+local function byQuality(a, b)
+	if quality(a) ~= quality(b) then return quality(a) > quality(b) end
+	return a < b
+end
+local function addItem(iid)
+	if items[iid] then return end
+	-- The client ships only some items in ItemSparse (the rest reach it
+	-- from the server in game); Item has them all. Where ItemSparse has
+	-- none: the name and levels are QuestieDB's, the quality unknown (0)
+	-- until the game tells the addon.
+	local s, r, qd = sparse[iid], itemRows[iid], db.Item[iid] or {}
+	local classes = s and tonumber(s.AllowableClass) or -1
+	items[iid] = {
+		(s and s.Display_lang ~= "" and s.Display_lang) or qd[IK.name] or "",
+		s and tonumber(s.OverallQualityID) or 0,
+		(s and tonumber(s.ItemLevel)) or qd[IK.itemLevel] or 0,
+		(s and tonumber(s.RequiredLevel)) or qd[IK.requiredLevel] or 0,
+		tonumber(r.InventoryType) or 0, tonumber(r.ClassID) or 0, tonumber(r.SubclassID) or 0,
+		(classes > 0 and classes ~= 32767 and classes ~= 4095) and classes or nil,
+	}
+end
 for eid, enc in pairs(encounters) do
 	local set, list = {}, {}
 	for _, nid in ipairs(enc.npcs) do
@@ -390,35 +480,17 @@ for eid, enc in pairs(encounters) do
 			if not set[iid] then set[iid] = true list[#list + 1] = iid end
 		end
 	end
+	for _, oid in ipairs(CHESTS[eid] or {}) do
+		for _, iid in ipairs(heldBy[oid]) do
+			if not set[iid] then set[iid] = true list[#list + 1] = iid chestDrops = chestDrops + 1 end
+		end
+	end
 	for _, iid in ipairs(reportedOf[eid] or {}) do
 		if not set[iid] then set[iid] = true list[#list + 1] = iid end
 	end
-	local function q(iid) return sparse[iid] and tonumber(sparse[iid].OverallQualityID) or 0 end
-	table.sort(list, function(a, b)
-		if q(a) ~= q(b) then return q(a) > q(b) end
-		return a < b
-	end)
+	table.sort(list, byQuality)
 	enc.items = list
-	if #list > 0 then withLoot = withLoot + 1 end
-	drops = drops + #list
-	for _, iid in ipairs(list) do
-		if not items[iid] then
-			-- The client ships only some items in ItemSparse (the rest reach it
-			-- from the server in game); Item has them all. Where ItemSparse has
-			-- none: the name and levels are QuestieDB's, the quality unknown (0)
-			-- until the game tells the addon.
-			local s, r, qd = sparse[iid], itemRows[iid], db.Item[iid] or {}
-			local classes = s and tonumber(s.AllowableClass) or -1
-			items[iid] = {
-				(s and s.Display_lang ~= "" and s.Display_lang) or qd[IK.name] or "",
-				s and tonumber(s.OverallQualityID) or 0,
-				(s and tonumber(s.ItemLevel)) or qd[IK.itemLevel] or 0,
-				(s and tonumber(s.RequiredLevel)) or qd[IK.requiredLevel] or 0,
-				tonumber(r.InventoryType) or 0, tonumber(r.ClassID) or 0, tonumber(r.SubclassID) or 0,
-				(classes > 0 and classes ~= 32767 and classes ~= 4095) and classes or nil,
-			}
-		end
-	end
+	for _, iid in ipairs(list) do addItem(iid) end
 end
 
 ---------------------------------------------------------------------------
@@ -475,6 +547,77 @@ for _, inst in pairs(instances) do
 		list[#list + 1] = g[1]
 	end
 	inst.list = list
+end
+
+---------------------------------------------------------------------------
+-- Rares and others: an instance's gear that no boss drops and that at most
+-- RARE_SOURCES monsters or chests anywhere hold (a rare spawn, a miniboss
+-- with no fight of its own, a named mob). World drops and random-stat gear
+-- ("of the Bear") stay out.
+---------------------------------------------------------------------------
+
+local others, nOthers, nOtherDrops = {}, 0, 0
+do
+	-- The instance of each area: the one with the most bosses where the client
+	-- keeps two for one place (Naxxramas, Molten Core).
+	local instOfArea, bossNpc, atBoss = {}, {}, {}
+	for map, inst in pairs(instances) do
+		inst.others = {}
+		local areas = {}
+		for a in pairs(inst.dungeon and areasOf[inst.dungeon] or {}) do areas[a] = true end
+		addOwnArea(areas, map)
+		for a in pairs(areas) do
+			local other = instOfArea[a]
+			if not other or #inst.list > #other.list or (#inst.list == #other.list and map < other.map) then instOfArea[a] = inst end
+		end
+	end
+	for _, enc in pairs(encounters) do
+		for _, n in ipairs(enc.npcs) do bossNpc[n] = true end
+		for _, i in ipairs(enc.items) do atBoss[i] = true end
+	end
+	-- A stat's suffix ("of Intellect") marks a world green with random stats.
+	local SUFFIX = { Intellect = true, Stamina = true, Strength = true, Agility = true, Spirit = true }
+	local function wanted(iid, name)
+		local r = itemRows[iid]
+		local class = r and tonumber(r.ClassID)
+		if not ((class == 2 or class == 4) and (tonumber(r.InventoryType) or 0) > 0) then return false end
+		if sparse[iid] and quality(iid) < 2 then return false end
+		return not name:find(" of the ") and not SUFFIX[name:match(" of (%a+)$") or ""]
+	end
+	local function add(nid, iid)
+		local n = db.Npc[nid]
+		local name, spawns = type(n) == "table" and n[NK.name], type(n) == "table" and n[NK.spawns]
+		if type(name) ~= "string" or type(spawns) ~= "table" or bossNpc[nid] then return end
+		local done = {}
+		for area in pairs(spawns) do
+			local inst = instOfArea[area]
+			if inst and not done[inst] then
+				done[inst] = true
+				local o = inst.others[name]
+				if not o then o = { id = nid, name = name, items = {}, has = {} } inst.others[name] = o end
+				if not o.has[iid] then o.has[iid] = true o.items[#o.items + 1] = iid end
+			end
+		end
+	end
+	for iid, it in pairs(db.Item) do
+		if type(it) == "table" and not atBoss[iid] and wanted(iid, tostring(it[IK.name])) then
+			local npcs = type(it[IK.npcDrops]) == "table" and it[IK.npcDrops] or {}
+			local objects = type(it[IK.objectDrops]) == "table" and it[IK.objectDrops] or {}
+			if #npcs + #objects > 0 and #npcs + #objects <= RARE_SOURCES then
+				for _, n in ipairs(npcs) do add(n, iid) end
+			end
+		end
+	end
+	for map, inst in pairs(instances) do
+		local list = {}
+		for _, o in pairs(inst.others) do table.sort(o.items, byQuality) list[#list + 1] = o end
+		table.sort(list, function(a, b) if a.name ~= b.name then return a.name < b.name end return a.id < b.id end)
+		if #list > 0 then
+			others[map] = list
+			nOthers = nOthers + #list
+			for _, o in ipairs(list) do for _, iid in ipairs(o.items) do addItem(iid) nOtherDrops = nOtherDrops + 1 end end
+		end
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -580,6 +723,9 @@ f:write("-- Nothing here comes from AtlasLoot or Wowhead.\n")
 f:write("--\n")
 f:write("--   INSTANCES[i]     = { map, name, raid, size, { lowLevel, highLevel } | nil, { encounter ids } }\n")
 f:write("--   ENCOUNTERS[id]   = { name, map, players (0: the instance's own size), { npc ids }, { item ids } }\n")
+f:write("--   OTHERS[map]      = { { npc id, name, { item ids } }, ... }: gear in the instance that no\n")
+f:write("--                      boss drops: rare spawns and named monsters\n")
+f:write("--   CHESTS[id]       = the chest a boss's loot lies in, by name\n")
 f:write("--   ITEMS[id]        = { name, quality, itemLevel, requiredLevel, inventoryType, class, subClass, classMask | nil }\n")
 f:write("--   PORTRAITS[id]    = file id of the boss's Encounter Journal art (UI-EJ-BOSS-<name>), by its name; from\n")
 f:write("--                      the game's file list, which may hold files Forever lacks (the addon checks)\n")
@@ -603,6 +749,22 @@ f:write("D.ENCOUNTERS = {\n")
 for _, id in ipairs(sortedKeys(encounters)) do
 	local e = encounters[id]
 	f:write(("\t[%d] = { %q, %d, %d, %s, %s },\n"):format(id, e.name, e.map, e.players, list(e.npcs), list(e.items)))
+end
+f:write("}\n\n")
+
+f:write("D.OTHERS = {\n")
+for _, map in ipairs(sortedKeys(others)) do
+	f:write(("\t[%d] = {\n"):format(map))
+	for _, o in ipairs(others[map]) do f:write(("\t\t{ %d, %q, %s },\n"):format(o.id, o.name, list(o.items))) end
+	f:write("\t},\n")
+end
+f:write("}\n\n")
+
+f:write("D.CHESTS = {\n")
+for _, id in ipairs(sortedKeys(CHESTS)) do
+	local names = {}
+	for i, oid in ipairs(CHESTS[id]) do names[i] = db.Object[oid][1] end
+	f:write(("\t[%d] = %q,\n"):format(same[id] or id, table.concat(names, ", ")))
 end
 f:write("}\n\n")
 
@@ -631,12 +793,20 @@ end
 f:write("}\n")
 f:close()
 
+-- Counted on what the file holds: after the rows of one boss are one.
 local nInst, nEnc = 0, 0
+local matched, withLoot, drops = 0, 0, 0
 for _ in pairs(instances) do nInst = nInst + 1 end
-for _ in pairs(encounters) do nEnc = nEnc + 1 end
+for _, enc in pairs(encounters) do
+	nEnc = nEnc + 1
+	if #enc.npcs > 0 then matched = matched + 1 end
+	if #enc.items > 0 then withLoot = withLoot + 1 end
+	drops = drops + #enc.items
+end
 log(("wrote %s: %d instances, %d bosses (%d matched to a monster, %d with loot), %d drops of %d items"):format(
 	OUT, nInst, nEnc, matched, withLoot, drops, (function() local n = 0 for _ in pairs(items) do n = n + 1 end return n end)()))
-log(("reported drops added: %d"):format(nReported))
+log(("reported drops added: %d, from bosses' chests: %d"):format(nReported, chestDrops))
+log(("rares and others: %d monsters in the instances, %d drops"):format(nOthers, nOtherDrops))
 log(("rows merged into the boss they repeat: %d"):format(nMerged))
 log(("portraits found by name: %d of %d bosses"):format(nPortraits, nEnc))
 log(("bosses matched by name inside: %d, by a longer or shorter name inside: %d, by a unique name with no spawn: %d, by the client's achievements: %d"):format(byRule[1], byRule[2], byRule[3], byRule[4]))
